@@ -1,0 +1,37 @@
+---
+import 'katex/dist/katex.min.css';
+import '../styles/global.css';
+interface Props {
+  title: string;
+  description: string;
+}
+const { title, description } = Astro.props;
+const base = import.meta.env.BASE_URL;
+---
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{title}</title>
+  <meta name="description" content={description}>
+  <link rel="canonical" href={Astro.site}>
+  <link rel="icon" href={base+'favicon.svg'} type="image/svg+xml">
+  <meta name="theme-color" content="#2445a5">
+</head>
+<body>
+  <a class="skip" href="#main">跳到主要内容</a>
+  <header class="header">
+    <a class="brand" href={base}><span class="brand-symbol">Ω</span><span>814 电路原理 <small>兰州交通大学 · 考研复习</small></span></a>
+    <nav aria-label="其他冲刺课">
+      <a href="https://math.hwj123hwj.asia/math1/">数一冲刺 ↗</a>
+      <a href="https://math.hwj123hwj.asia/sprint/">高数精讲 ↗</a>
+    </nav>
+  </header>
+  <main id="main"><slot /></main>
+  <footer class="footer">
+    <span>814 电路原理 · 个人复习站</span>
+    <span>学习进度保存在当前浏览器</span>
+  </footer>
+</body>
+</html>

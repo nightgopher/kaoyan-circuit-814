@@ -1,0 +1,66 @@
+---
+import Base from '../layouts/Base.astro';
+import StudyDay from '../components/StudyDay.astro';
+import '../styles/circuit.css';
+import '../styles/coach.css';
+const scans = import.meta.glob<string>('../assets/814-extra/*.jpg',{eager:true,query:'?url',import:'default'});
+---
+<Base title="814 电路 · 百分冲刺班" description="兰州交通大学电路原理复习，分层计算训练、按年真题与 150 分闭卷模拟。">
+  <div class="camp" id="camp">
+    <nav class="camp-tabs" id="camp-tabs" aria-label="电路冲刺班">
+      {['今日路线','学知识','分层训练','考场拿分','闭卷模考','学习报告'].map((label,i)=><button data-tab={i}>{label}</button>)}
+    </nav>
+    <p id="camp-error" hidden role="alert">本浏览器无法写入进度，暂时只能在当前页面练习。请勿刷新页面。</p>
+    <div id="camp-stage" tabindex="-1"></div>
+    <div id="camp-lessons" hidden>
+      <div class="backbar"><button class="button primary" id="return-task">返回分层训练</button><span>本区自检和选择题单独记录，不计入模考成绩。</span></div>
+      <div id="lesson-extra" hidden></div>
+      <StudyDay />
+    </div>
+    <dialog id="camp-zoom" aria-label="放大试卷">
+      <form method="dialog"><button class="button">关闭大图</button></form>
+      <div></div>
+    </dialog>
+    <dialog id="camp-confirm" aria-labelledby="confirm-title">
+      <h2 id="confirm-title">确认交卷？</h2>
+      <p id="confirm-desc"></p>
+      <form method="dialog" class="camp-actions"><button class="button">继续答题</button><button id="hand-in" class="button primary" value="submit">确认交卷</button></form>
+    </dialog>
+    <noscript>需要启用 JavaScript 才能使用题库和计时模考。</noscript>
+  </div>
+  {Object.entries(scans).map(([key,url])=><template data-scan={key.split('/').pop()!.replace('.jpg','')}><img src={url} alt={'原卷 ' + key.split('/').pop()!.slice(0,-4)} /></template>)}
+  <template id="circuit-map">
+    <section class="map-grid">
+      <div class="map-svg">
+        <svg viewBox="0 0 430 245" aria-label="带受控电流源的三节点电路，点击导线、元件或下方按钮查看列式" role="group">
+          <defs>
+            <pattern id="dotgrid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.85" fill="currentColor" opacity=".15"/></pattern>
+          </defs>
+          <rect width="430" height="245" fill="url(#dotgrid)"/>
+          <g stroke-width="2.4" stroke="currentColor" fill="none">
+            <path d="M58 40V96 M58 146V199 M240 40V91 M240 149V199 M360 40V90 M360 150V199"/>
+            <circle cx="58" cy="121" r="25" fill="white"/>
+            <path d="M50 111h16m-8-8v16m-8 12h16"/>
+            <g data-part="0"><path d="M167 40H360V90 M240 40V91"/><circle cx="240" cy="40" r="4" fill="currentColor"/><path class="hit" d="M167 40H360V90 M240 40V91"/></g>
+            <g data-part="1"><path d="M58 146V199H360V150 M240 149V199"/><circle cx="240" cy="199" r="4" fill="currentColor"/><path class="hit" d="M58 146V199H360V150 M240 149V199"/></g>
+            <g data-part="2"><path d="M58 96V40H105"/><path class="hit" d="M58 96V40H105"/></g>
+            <g data-part="3"><rect x="105" y="29" width="62" height="22" fill="white"/><rect x="229" y="91" width="22" height="58" fill="white"/><path d="M103 15H167L157 10M167 15L157 20"/></g>
+            <g data-part="4"><path d="M360 90L385 120L360 150L335 120Z" fill="white"/><path d="M360 104V134L355 125M360 134L365 125"/></g>
+            <path id="ref-earth" d="M240 199v14m-13 0h26m-22 5h18m-13 5h8"/>
+          </g>
+          <g fill="currentColor" text-anchor="middle" font-size="16" font-weight="600">
+            <text x="54" y="23" data-part="2">A</text><text x="240" y="26" data-part="0">X</text><text x="36" y="205" data-part="1">B</text>
+            <text x="115" y="127">16 V</text><text x="136" y="73" data-part="3">2 Ω</text><text x="277" y="126" data-part="3">4 Ω</text>
+            <text x="87" y="20">I</text><text x="401" y="126" data-part="4">½I</text>
+          </g>
+        </svg>
+        <div class="map-choices">{['认节点','B 接地','A 接地','写电流','受控源','列 KCL'].map((v,i)=><button data-part={i}>{v}</button>)}</div>
+      </div>
+      <div class="map-read"><small>交互读图 · 试着点导线和元件</small><h3 id="map-title"></h3><p id="map-body"></p><div id="map-formula"></div></div>
+    </section>
+  </template>
+  <script>
+    import { mountCoach } from '../lib/coach';
+    mountCoach();
+  </script>
+</Base>

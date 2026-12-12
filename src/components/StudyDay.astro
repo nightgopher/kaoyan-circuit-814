@@ -1,0 +1,191 @@
+---
+import { circuit, circuitReference, firstLine, worked } from '../data/circuit';
+import PhasorPlot from './PhasorPlot.astro';
+import CircuitDemo from './CircuitDemo.astro';
+import ResponsePlot from './ResponsePlot.astro';
+import { tex } from '../lib/tex';
+import '../styles/sprint.css';
+
+const images = import.meta.glob<string>('../assets/814/*.jpg', {eager: true, query:'?url', import:'default'});
+const chapters = Object.fromEntries(circuit.map(b => [b.id,b.chapter]));
+const examIndex = circuit.flatMap(b => b.questions.map((q,i) => {
+  const [year,num] = q.paper.split('-').map(Number);
+  return { ref: b.id+'#'+i, paper: q.paper, year, num };
+})).sort((a,b) => a.num-b.num);
+const origins = Object.fromEntries(examIndex.map(item => [item.ref,item.paper]));
+const sourceName = (paper: string) => '20' + paper.split('-')[0] + ' 年第 ' + paper.split('-')[1] + ' 题';
+const count = circuit.reduce((n, b) => n + b.questions.length, 0);
+const periods: Record<number, string> = { 0: '上午', 3: '下午', 7: '晚上' };
+const guides = circuit.filter(b => !b.mixed).flatMap(b => {
+  return b.questions.map((q,i) => ({
+    lesson: q.lesson!, block: b.id, ref: b.id+'#'+i,
+  }));
+});
+---
+  <div class="sprint electrical" data-track="circuit">
+    <div class="sprint-top">
+      <div>
+        <h1>电路原理 · 知识精讲</h1>
+        <p>26 节讲解与自检 · 36 道选择题辅助核对</p>
+      </div>
+      <div class="tools">
+        <button class="button" id="archive">历年真题</button>
+        <button class="button" id="lookup">基础速查</button>
+        <button class="button" id="recap">学习报告</button>
+        <button class="button primary" id="redo" disabled>重练错题（0）</button>
+      </div>
+    </div>
+      <dialog id="papers" aria-labelledby="papers-heading">
+        <form method="dialog" class="plan-head">
+          <h2 id="papers-heading">按年份选题</h2>
+          <button class="button">关闭</button>
+        </form>
+        <p>题图选自兰州交通大学历年电路试卷。点题号查看原题，选项及分步解析由本站编写。2026 年收录整卷 10 题。</p>
+        {[26,25,24,23,22].map(year => <div class="year-row">
+          <b>20{year}</b>
+          {examIndex.filter(item => item.year === year).map(item =>
+            <button class="jump" data-go={item.ref} aria-label={`20${year} 年第 ${item.num} 题`}>{item.num}</button>)}
+        </div>)}
+      </dialog>
+      <dialog id="zoom" aria-label="原题大图">
+        <form method="dialog" class="plan-head"><span>原卷题图 · 可横向滚动</span><button class="button">关闭</button></form>
+        <div class="zoom-images"></div>
+      </dialog>
+    <dialog id="reference"  aria-labelledby="reference-title">
+      <form method="dialog" class="plan-head">
+        <h2 id="reference-title">基础速查</h2>
+        <button class="button">返回学习</button>
+      </form>
+      <dl>{circuitReference.map(([key,value]) => <><dt>{key}</dt><dd set:html={tex(value)} /></>)}</dl>
+    </dialog>
+    <p id="storage-warning" role="status" hidden>浏览器无法保存进度，本次练习仅在当前页面有效。</p>
+    <div class="desk">
+      <aside>
+        <div class="plan-head">
+          <b>知识自检</b><span id="studied">0 / {guides.length} 节</span>
+        </div>
+        <progress id="study-meter" aria-label="知识自检进度" value="0" max={guides.length}></progress>
+        <div class="plan-head"><b>正式练习</b>
+          <span id="done">0 / {count} 题</span>
+        </div>
+        <progress id="meter" aria-label="今日进度" value="0" max={count}></progress>
+        <details id="schedule" open>
+          <summary>切换专题</summary>
+          <nav aria-label="一天学习安排">
+            {circuit.map((b, i) => (
+              <>
+                {periods[i] && <small>{periods[i]}</small>}
+                <button data-block={b.id} data-name={b.title}>
+                  <span class="order">{String(i+1).padStart(2,'0')}</span>
+                  <span>{b.title}</span>
+                  <span class="duration">{b.minutes} 分</span>
+                </button>
+              </>
+            ))}
+          </nav>
+          <p>章节对应<a href="https://www.hep.com.cn/book/show/6cc344e5-c06f-4801-8ad5-ebf5b66c45ac" target="_blank" rel="noopener">邱关源原著《电路》第 6 版</a>。按真题选讲，不含全书所有章节。</p>
+          <p>最后留 20 分钟重做错题。每学完一个专题，起身休息几分钟。</p>
+        </details>
+      </aside>
+
+      <section id="work" tabindex="-1" aria-label="练习区">
+        <div class="modes">
+          <button id="study-mode">学知识</button>
+          <button id="drill-mode">做真题</button>
+        </div>
+        <div class="work-top">
+          <h2 id="topic"></h2>
+          <div id="numbers" aria-label="选择小节或题号"></div>
+        </div>
+        <div id="content"></div>
+        <noscript>请开启 JavaScript 以使用即时判题和进度保存。</noscript>
+      </section>
+    </div>
+  </div>
+
+  {guides.map(({lesson,block,ref}) => (
+    <template data-lesson={ref} data-block-id={block} data-correct={lesson.answer}>
+      <article class="teaching">
+        <div class="source-line">《电路》第 {chapters[block]} 章 · 对应 {sourceName(origins[ref])}</div>
+        <h3>{lesson.title}</h3>
+        <p set:html={tex(lesson.meaning)} />
+        {ref === 'ec-laws#0' && <CircuitDemo />}
+        <ol>{lesson.steps.map(step => <li set:html={tex(step)} />)}</ol>
+        {worked[ref] && <details class="worked" open={ref === 'ec-laws#0'}>
+          <summary>跟算一例 · {worked[ref][0]}</summary>
+          <p set:html={tex(worked[ref][1])} />
+          {ref === 'ec-laws#0' && <svg viewBox="0 0 330 102" role="img" aria-label="12 伏端通过 2 欧姆接 X，X 通过 4 欧姆接到零伏">
+            <g stroke="currentColor" fill="none" stroke-width="2">
+              <path d="M30 55H73M117 55H213M257 55H300"/>
+              <rect x="73" y="45" width="44" height="20"/><rect x="213" y="45" width="44" height="20"/>
+            </g>
+            <g fill="currentColor" font-size="15" text-anchor="middle">
+              <circle cx="30" cy="55" r="4"/><circle cx="300" cy="55" r="4"/>
+              <text x="30" y="34">12 V</text><text x="300" y="34">0 V</text>
+              <text x="95" y="87">2 Ω</text><text x="235" y="87">4 Ω</text>
+            </g>
+            <g fill="var(--primary)">
+              <circle cx="165" cy="55" r="5"/><text x="165" y="34" text-anchor="middle" font-weight="bold">X</text>
+              <path d="M68 21H111V17L122 22L111 27V23H68Z M208 21H251V17L262 22L251 27V23H208Z"/>
+            </g>
+          </svg>}
+          <ol>{worked[ref].slice(2).map(step=><li set:html={tex(step)}/>)}</ol>
+        </details>}
+        <div class="check">
+          <h4>随堂自检</h4>
+          <p set:html={tex(lesson.ask)} />
+          <div class="quick-options">
+            {lesson.options.map((opt,i) => <button class="quiz-option"><span class="quiz-option-key">{'ABC'[i]}</span><span set:html={tex(opt)} /></button>)}
+          </div>
+          <div aria-live="polite">
+            <p class="hint" hidden><strong>再试一次　</strong><span set:html={tex(lesson.hint)}/></p>
+            <p class="why" hidden><strong>答对了　</strong><span set:html={tex(lesson.why)}/></p>
+          </div>
+        </div>
+        <div class="actions" id="lesson-nav"></div>
+      </article>
+    </template>
+  ))}
+  {circuit.map(b => b.questions.map((q,i) => (
+    <template data-paper={q.paper} data-related={q.related ?? b.id+"#"+i} data-ref={b.id+'#'+i} data-answer={q.answer} data-block-id={b.id} data-mixed={!!b.mixed ? 'yes' : 'no'}>
+      <div class="try">
+        <div class="question-head">
+          <strong>{sourceName(q.paper)} · 原题</strong>
+          <button id="toggle" class="text-button">收起选项</button>
+        </div>
+        <button class="paper" type="button" aria-label="放大原题">
+          <img src={images['../assets/814/'+q.paper+'.jpg']} alt={sourceName(q.paper)+' 试题原图'} />
+          {q.paper === '22-4' && <img src={images['../assets/814/22-4-cont.jpg']} alt="2022 年第 4 题续图" />}
+          <small>点击放大 · 先在纸上列式，再用下方自编选项核对</small>
+        </button>
+        <p class="problem" set:html={tex(q.stem)} />
+        {!b.mixed && <details class="nudge">
+          <summary>第一步怎么写？</summary><p>{firstLine[q.paper]}</p>
+        </details>}
+        <p id="paper" hidden>在纸上写出解题步骤和结果，再展开选项核对。</p>
+        <div class="choices">
+          {q.options.map((o, j) => (
+            <button class="quiz-option" data-choice={j}>
+              <span class="quiz-option-key">{'ABCD'[j]}</span>
+              <span set:html={tex(o)} />
+            </button>
+          ))}
+        </div>
+        <div id="solution" hidden aria-live="polite">
+          <p class="quiz-verdict"></p>
+          <ol>{q.steps.map(step => <li set:html={tex(step)} />)}</ol>
+          <ResponsePlot paper={q.paper} /><PhasorPlot paper={q.paper} />
+        </div>
+        <div class="actions">
+          <button class="text-button" id="related" hidden={!!b.mixed}>看对应知识点</button>
+          <button class="text-button" id="skip">不会，查看解法并加入错题</button>
+          <button class="button" id="again" hidden>重做本题</button>
+          <button class="button primary" id="advance" hidden>下一题 →</button>
+        </div>
+      </div>
+    </template>
+  )))}
+  <script>
+    import { mountSprint } from '../lib/sprint';
+    mountSprint();
+  </script>

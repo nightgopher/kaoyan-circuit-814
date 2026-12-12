@@ -1,0 +1,52 @@
+.electrical .tools{gap:8px}
+.electrical .tools .button{padding-inline:12px}
+.electrical .source-line,.wave figcaption,.paper small{font-size:.84rem;color:var(--muted)}
+.electrical .source-line{margin:0 0 5px}
+.electrical .paper{display:block;text-align:center;border:1px solid var(--line);background:var(--bg);border-radius:10px;cursor:zoom-in;width:100%;padding:8px 10px}
+.paper:hover{border-color:var(--primary)}
+.paper img{display:block;width:100%;max-height:390px;object-fit:contain;margin:0 auto 8px}
+.electrical .problem{font-size:1.05rem;margin:14px 0}
+.electrical .quiz-option{overflow-wrap:anywhere}
+.electrical .actions{gap:8px}
+.electrical .try .question-head{margin-bottom:6px}
+.electrical .branch svg{width:41%}
+.electrical .branch output{font-size:1.05rem;font-weight:600}
+.electrical .branch span{color:var(--muted)}
+.electrical .wave{margin:14px 0;text-align:center;background:var(--surface);padding:12px;border-radius:10px}
+.wave svg{width:100%;max-width:415px}
+#zoom,#papers{width:min(94vw,720px);max-height:90dvh;border:0;padding:20px;color:var(--ink);border-radius:12px}
+#zoom::backdrop,#papers::backdrop{background:oklch(.2 .02 265/.44)}
+#zoom{width:min(96vw,1220px)}
+#zoom div{overflow:auto}
+#zoom img{display:block;width:100%;min-width:780px}
+#zoom form,#papers form{margin-bottom:12px}
+#papers p{font-size:.92rem;line-height:1.8;margin-bottom:12px}
+.year-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;border-top:1px solid var(--line);padding:10px 0}
+.year-row b{margin-right:7px}
+#paper-files a{padding:3px 8px}
+#paper-files h3{font-size:1rem}
+@media(max-width:580px){
+ .electrical .choices{grid-template-columns:1fr}
+ .electrical .tools{gap:5px}
+ .electrical .tools .button{padding-inline:7px;font-size:.8rem}
+ .electrical .branch{flex-direction:column}
+ .electrical .branch svg{width:215px}
+ .electrical .branch div{width:100%}
+ .electrical .branch output{font-size:1rem;display:inline-block;margin-right:8px}
+ .electrical .paper{padding:6px}
+ .paper small{font-size:.76rem}
+ .electrical .work-top h2{font-size:1.08rem}
+ #papers,#zoom{padding:14px}
+}
+.nudge{padding:10px 14px;background:var(--surface);border-radius:8px;margin:10px 0 14px;font-size:.92rem}
+.nudge summary{color:var(--primary);cursor:pointer;font-weight:600}
+.nudge p{line-height:1.85;margin-top:6px}
+.electrical .worked{margin:16px 0 22px;padding:12px 16px;border:1px solid var(--line);border-radius:10px;font-size:.94rem}
+.worked summary{font-weight:600;color:var(--primary);cursor:pointer}
+.worked p{margin-top:10px}
+.worked svg{display:block;width:min(100%,360px);margin:8px auto}
+.worked ol{margin:10px 0 0}
+@media(max-width:500px){
+ .electrical #numbers:has(button:nth-child(10)){display:grid;grid-template-columns:repeat(5,1fr);gap:9px;width:100%}
+ .electrical #numbers:has(button:nth-child(10)) button{width:100%}
+}

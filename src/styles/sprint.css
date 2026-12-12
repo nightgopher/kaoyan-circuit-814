@@ -1,0 +1,149 @@
+.sprint {padding-top:4px;font-variant-numeric:tabular-nums}
+.sprint p {margin:0}
+.sprint-top,.plan-head,.work-top,.question-head,.tools,.actions,.report-row {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+}
+.sprint-top {margin-bottom:32px}
+.sprint h1 {margin:0 0 6px;font-size:2rem}
+.sprint-top p,.plan-head span,#paper {color:var(--muted);font-size:.92rem}
+.sprint .button:disabled {opacity:1;background:var(--surface);color:var(--muted);border-color:var(--line)}
+.desk {display:grid;grid-template-columns:258px minmax(0,1fr);gap:44px}
+.plan-head {font-size:.96rem}
+.desk progress {display:block;width:100%;height:8px;accent-color:var(--primary);margin:10px 0 12px;border:0;background:var(--surface);border-radius:6px;overflow:hidden}
+.desk progress::-webkit-progress-bar {background:var(--surface)}
+.desk progress::-webkit-progress-value {background:var(--primary)}
+#schedule summary {display:none}
+#schedule small {display:block;font-size:.8rem;color:var(--muted);margin:16px 10px 4px}
+#schedule button,.report-row {border:none;color:var(--ink);font-size:.9rem;background:transparent;text-align:left;width:100%;padding:10px;border-radius:8px}
+#schedule button {display:grid;align-items:center;grid-template-columns:24px 1fr auto;gap:4px}
+#schedule button:hover,.report-row:hover {background:var(--surface)}
+#schedule .order,#schedule .duration,.report-row span {font-size:.8rem;color:var(--muted)}
+#schedule .complete .order {color:var(--success);font-weight:700}
+#schedule button[aria-current=true] {color:var(--primary);background:var(--tint);font-weight:650}
+#schedule button[aria-current=true] span {color:inherit}
+#schedule p {margin:16px 10px;font-size:.82rem;color:var(--muted)}
+#work {min-width:0;outline:none;scroll-margin:14px;border-left:1px solid var(--line);padding-left:44px}
+.work-top {margin-bottom:20px}
+.sprint h2 {font-size:1.4rem;margin:0}
+#numbers {display:flex;flex-wrap:wrap;gap:7px}
+.jump {position:relative;font-size:.85rem;border:1px solid var(--line);background:var(--bg);color:var(--muted);border-radius:8px;width:36px;height:36px;padding:0}
+.jump:hover {background:var(--tint)}
+.jump[data-mark]::after {content:attr(data-mark);position:absolute;right:-4px;top:-6px;background:var(--success);font-size:.62rem;line-height:16px;width:16px;color:white;border-radius:50%}
+.jump[data-mark="错"]::after {background:var(--danger)}
+.jump[aria-current=true] {background:var(--primary);color:white;border-color:var(--primary);font-weight:650}
+.sample {grid-column:1/-1;border-top:1px solid oklch(.87 .03 265);margin-top:14px;padding-top:10px}
+.sample summary,#schedule summary {color:var(--primary);cursor:pointer;font-weight:600;font-size:.88rem}
+.sample p {margin-top:6px}
+.try {margin-top:22px}
+.question-head {font-size:.88rem;color:var(--muted)}
+.sprint .text-button {font-size:.86rem}
+.try .problem {margin:10px 0 22px;font-size:1.15rem;line-height:2}
+.problem .katex {font-size:1.2em}
+.choices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.choices .quiz-option {min-height:66px;font-size:1rem;padding:12px 16px;color:var(--ink)}
+.choices .quiz-option-key {border-radius:50%;height:30px;min-width:30px}
+.choices .quiz-option:hover:not(:disabled) {border-color:var(--primary)}
+.choices .quiz-option:disabled {opacity:1;cursor:default}
+.choices .quiz-option:not(.is-correct,.is-wrong):disabled {color:var(--muted)}
+#solution {margin-top:20px}
+#solution ol {padding-left:1.6rem;line-height:1.95;font-size:.96rem;margin:8px 0}
+#solution li::marker {color:var(--primary);font-weight:600}
+#solution li+li {margin-top:6px}
+.sprint .actions {margin:16px 0 8px;scroll-margin-bottom:20px}
+.actions button {scroll-margin-bottom:24px}
+#storage-warning {color:var(--danger);padding-bottom:12px}
+#content .katex {white-space:normal;overflow-wrap:normal}
+.breakdown {margin-top:14px}
+.report-row {border-bottom:1px solid var(--line);border-radius:0}
+@media(max-width:1000px) {
+  .desk {gap:22px;grid-template-columns:240px minmax(0,1fr)}
+  #work {padding-left:22px}
+}
+@media(max-width:800px) {
+  .header:has(+ main .sprint) {min-height:60px;padding:8px 18px;gap:8px}
+  .header:has(+ main .sprint) .brand small {display:none}
+  .header:has(+ main .sprint) .brand-symbol {width:34px;height:34px}
+  .sprint-top {margin-bottom:16px}
+  .sprint h1 {font-size:1.55rem}
+  .sprint-top p {font-size:.83rem}
+  .tools {gap:8px}
+  .tools .button {min-height:38px;font-size:.82rem;padding:6px 12px}
+  .desk {display:block}
+  .desk aside {position:relative;border-bottom:1px solid var(--line);margin-bottom:18px}
+  .plan-head {justify-content:start;font-size:.88rem}
+  #schedule summary {display:list-item;padding:2px 0 10px}
+  .sprint h2 {font-size:1.15rem}
+  #work {padding-left:0;border:none}
+  .work-top {margin-bottom:14px}
+  .jump {width:32px;height:34px}
+  #numbers {gap:5px}
+  .try {margin-top:14px}
+  .try .problem {font-size:1.03rem}
+  .choices {gap:8px}
+  .choices .quiz-option {font-size:.94rem;padding:10px;min-height:58px;gap:8px}
+  .choices .quiz-option-key {min-width:24px;height:24px}
+  .choices .quiz-option span:last-child {min-width:0}
+  .report-row {gap:2px}
+}
+@media(max-width:540px) {
+  .header:has(+ main .sprint) nav a:not(:last-child) {display:none}
+  .choices:has(.katex .msupsub),.choices:has(.quiz-option span:last-child:not(:has(.katex))) {grid-template-columns:1fr}
+}
+#numbers {padding-right:5px}
+.sprint .quiz-option .katex {font-size:1.16em}
+#repeat {margin-top:8px}
+
+/* 讲解和正式题共用同一个专题目录，窄屏上固定保留切换入口。 */
+.modes {display:flex;align-items:center;gap:24px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.modes button {padding:0 4px 9px;border:none;border-bottom:3px solid transparent;background:transparent;font-weight:600;color:var(--muted)}
+.modes button:hover,.modes button[aria-pressed=true] {color:var(--primary);border-color:currentColor}
+.jump:first-child {width:auto;min-width:36px;padding:0 9px}
+.jump[data-mark="✓"]::after {background:var(--success);font-size:.74rem}
+.teaching {font-size:1rem;line-height:1.95}
+.teaching h3 {font-size:1.22rem;margin:0 0 8px}
+.teaching ol {padding-left:1.55rem;margin:16px 0 20px}
+.teaching li {padding-left:5px;margin:8px 0}
+.teaching li::marker {color:var(--primary);font-weight:650}
+.teaching .katex,#reference .katex {font-size:1.13em}
+.limit-demo {display:flex;gap:24px;align-items:center;background:oklch(.968 .016 265);padding:10px 20px;margin-top:14px;border-radius:10px}
+.limit-demo svg {width:34%;max-height:148px}
+.limit-demo div {flex:1;font-size:.9rem}
+.limit-demo label {font-weight:600;display:block}
+.limit-demo input {display:block;width:100%;margin:6px 0;accent-color:var(--primary)}
+.limit-demo output {display:block;white-space:pre;font-variant-numeric:tabular-nums;font-size:.87rem;color:var(--primary)}
+.check {border-top:1px solid var(--line);padding-top:14px}
+.check h4 {margin:0 0 4px;color:var(--primary);font-size:.92rem}
+.quick-options {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.quick-options button {color:var(--ink);flex:1 1 auto;font-size:.96rem;min-height:52px}
+.quick-options button:disabled {opacity:1;cursor:default}
+.check .hint,.check .why {margin-top:12px}
+.check .hint strong {color:var(--danger)}
+.check .why strong {color:var(--success)}
+#lesson-nav {scroll-margin-bottom:22px}
+#reference {width:min(620px,95%);border:none;padding:22px;border-radius:12px;color:var(--ink);max-height:84dvh}
+#reference::backdrop {background:oklch(.2 .02 265/.38)}
+#reference dt {font-weight:650;margin:12px 0 4px}
+#reference dd {margin:0;line-height:1.9}
+@media(max-width:800px) {
+  .desk aside {display:grid;grid-template-columns:1fr 1fr;column-gap:14px}
+  .desk aside .plan-head {flex-wrap:nowrap;justify-content:space-between;gap:4px}
+  .desk aside .plan-head,.desk aside .plan-head span {font-size:.78rem}
+  .desk progress {grid-row:2;margin:5px 0;height:5px}
+  #schedule {grid-column:1/-1}
+  .modes {margin-bottom:12px}
+  .teaching {font-size:.95rem}
+  .teaching h3 {font-size:1.1rem}
+  .limit-demo {gap:10px;padding:10px}
+  .limit-demo svg {width:39%}
+  .limit-demo div,.limit-demo output {font-size:.8rem}
+  .quick-options button {padding:9px;gap:7px}
+  .tools .button {padding:5px 9px}
+}
+@media(max-width:420px) {
+  .limit-demo {flex-direction:column;gap:2px}
+  .limit-demo svg {width:170px}
+  .limit-demo div {width:100%}
+  .limit-demo output {text-align:center}
+  .tools {gap:5px}
+  .tools .button {font-size:.78rem;padding:5px 7px}
+}

@@ -1,0 +1,38 @@
+---
+interface Props { paper: string }
+const { paper } = Astro.props;
+// 各题以并联电压为实轴。两支路的虚部相反，平行四边形的对角线是总电流。
+const rc = paper === '25-10';
+const a = rc ? 3 : paper === '26-8' ? 5 : 10;
+const b = rc ? 4 : a;
+const x = 105 + a * (96 / b);
+const y = rc ? 27 : 219;
+const other = 246-y;
+const enabled = ['25-10', '23-7', '24-6', '26-8'].includes(paper);
+---
+{enabled && <figure class="wave">
+  <svg viewBox="0 0 380 248" role="img" aria-label="并联支路电流的相量图，虚部分量抵消，总电流沿正实轴">
+    <defs>
+      <marker id="tip" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+        <path d="M0 0L7 3.5L0 7Z" fill="var(--ink)"/>
+      </marker>
+    </defs>
+    <g fill="none" stroke="currentColor">
+      <path d="M105 10V235 M30 123H342" opacity=".23"/>
+      <path d={`M105 ${other}H${x}V${y}`} stroke-dasharray="4 4" opacity=".52"/>
+      <g stroke-width="2" marker-end="url(#tip)">
+        <path d={`M105 123V${other}`}/><path d={`M105 123L${x} ${y}`}/>
+        <path d={`M105 123H${x}`} stroke="var(--primary)" stroke-width="3"/>
+      </g>
+    </g>
+    <g font-size="15" fill="currentColor">
+      <text x="80" y="118">0</text>
+      <text x="84" y="19">j</text>
+      <text x="352" y="128">实</text>
+      <text x="95" y={other+4} text-anchor="end">{rc ? 'I₂ = −j4' : 'I₁ = j'+b}</text>
+      <text x={x+6} y={y+4}>{rc ? 'I₁ = 3 + j4' : 'I₂ = '+a+' − j'+b}</text>
+      <text x={x+9} y="116" fill="var(--primary)">I = {a} A</text>
+    </g>
+  </svg>
+  <figcaption>以并联电压为参考 · 两条支路电流的虚部相消，总电流向右。</figcaption>
+</figure>}

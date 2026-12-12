@@ -1,0 +1,21 @@
+<div class="limit-demo branch">
+  <svg viewBox="0 0 265 134" role="img" aria-label="节点 A 通过二欧姆电阻连到节点 B，电流参考方向从 A 到 B">
+    <path d="M26 72H100V60H165V84H100V72M165 72H239" fill="none" stroke="currentColor" stroke-width="2"/>
+    <g fill="currentColor" text-anchor="middle" font-size="16">
+      <circle cx="26" cy="72" r="4"/><circle cx="239" cy="72" r="4"/>
+      <text x="26" y="53">A</text><text x="239" y="53">B</text>
+      <text x="26" y="103" id="supply">8 V</text><text x="239" y="103">4 V</text>
+      <text x="133" y="108">2 Ω</text>
+    </g>
+    <g fill="var(--primary)">
+      <path d="M78 34H176V29L188 35L176 41V36H78Z"/>
+      <text x="131" y="25" font-size="18" font-style="italic">I</text>
+    </g>
+  </svg>
+  <div>
+    <label for="voltage">改变 A 点电位，观察电流的正负</label>
+    <input type="range" id="voltage" min="0" max="12" step="1" value="8"/>
+    <output for="voltage" id="readout"></output>
+    <span id="direction"></span>
+  </div>
+</div>

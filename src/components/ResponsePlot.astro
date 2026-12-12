@@ -1,0 +1,26 @@
+---
+interface Props { paper: string }
+const { paper } = Astro.props;
+// y(0+)、y(∞)、时间常数来自各题电路的三要素，横轴画至 5τ。
+const cases: Record<string, [number,number,number,string]> = {
+  '22-6':[-4,0,0.5,'uL / V'], '23-9':[-10,0,1/20000,'u / V'], '24-7':[4,-4.8,0.1,'U / V'],
+  '25-7':[4.5,4.8,0.8,'V / V'], '26-6':[2/3,2,1,'i / A'],
+};
+const [a,b,tau,unit] = cases[paper] ?? [0,1,1,''];
+const y = (v:number) => 122 - (v-Math.min(a,b))*82/Math.abs(b-a);
+const points = Array.from({length:121},(_,i) => [68+i*2.4, y(b+(a-b)*Math.exp(-5*i/120))].join(',')).join(' ');
+---
+{cases[paper] && <figure class="wave">
+  <svg viewBox="0 0 400 164" role="img" aria-label={`指数曲线，初值 ${a}，终值 ${b}，时间常数 ${tau} 秒`}>
+    <path d="M68 18V136H362" fill="none" stroke="currentColor"/>
+    <path d={`M68 ${y(b)} H358 M125.6 32 V136`} stroke="currentColor" stroke-dasharray="4 4" opacity="0.5" fill="none"/>
+    <polyline points={points} stroke="var(--primary)" stroke-width="2.5" fill="none"/>
+    <g fill="currentColor" font-size="13">
+      <text x="15" y="16">{unit}</text>
+      <text x="60" y={y(a)+4} text-anchor="end">{paper==='26-6'?'2/3':a}</text>
+      <text x="60" y={y(b)+4} text-anchor="end">{b}</text>
+      <text x="63" y="154">0</text><text x="121" y="154">τ</text><text x="345" y="154">5τ</text><text x="373" y="139">t</text>
+    </g>
+  </svg>
+  <figcaption>换路后波形 · τ = {tau < 0.001 ? tau * 1e6 + ' μs' : tau + ' s'}</figcaption>
+</figure>}
