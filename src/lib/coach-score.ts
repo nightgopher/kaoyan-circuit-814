@@ -57,6 +57,14 @@ export function parseValue(raw: string): Linear | null {
   } catch {return null;}
 }
 
+// 格式与正误分开判断，模考中只提示格式，不能提前透露正确答案。
+export function validEntry(raw:string, field:Field) {
+  const val=parseValue(raw);
+  if(!val) return false;
+  if(typeof field[1]==='string') return true;
+  return val[1]===0 && !/u/i.test(raw.normalize('NFKC'));
+}
+
 export function checkValue(raw:string,[label,target]:Field) {
   const val=parseValue(raw);
   if (!val) return false;
@@ -64,10 +72,15 @@ export function checkValue(raw:string,[label,target]:Field) {
     const expected=parseValue(target)!;
     return val.every((x,i)=>Math.abs(x-expected[i])<0.00001);
   }
-  if(val[1] || /u/i.test(raw)) return false;
-  if(label.includes('相角')) return Math.abs((val[0]-target)%360) < .1 || Math.abs((val[0]-target)%360)>359.9;
-  if(/数$/.test(label) && !label.includes('因数')) return val[0]===target;
-  return Math.abs(val[0]-target)<=Math.max(1e-7, Math.abs(target)*0.005);
+  if(val[1] || /u/i.test(raw.normalize('NFKC'))) return false;
+  if(label.includes('相角')) {
+    const angle=Math.abs((val[0]-target)%360);
+    return Math.min(angle,360-angle)<=0.1+1e-10;
+  }
+  if(/(?:灯泡数|元件数|出现次数|节点数)/.test(label)) return val[0]===target;
+  // 十进制数相减会引入几位浮点误差，正好压在误差限上的答案也应得分。
+  const rounding=Number.EPSILON * Math.max(1, Math.abs(target)) * 4;
+  return Math.abs(val[0]-target)<=Math.max(1e-7, Math.abs(target)*0.005)+rounding;
 }
 
 export type Mode = '独立做对'|'订正后做对'|'提示后做对'|'看解析才会'|'仍不会';
@@ -98,11 +111,15 @@ export const duration=180*60*1000;
 export const hasSteps = (q: Drill, s: Sheet) => !!(s.marked[q.id] || s.work[q.id]?.trim());
 export const needsReview = (q: Drill, s: Sheet) => !!s.end && hasSteps(q,s) && !s.reviewed?.[q.id];
 
+// 允许先填后面的小问。旧答卷的数组空位在 JSON 往返后会变成 null。
+export const hasWork = (q: Drill, s: Sheet) =>
+  hasSteps(q,s) || q.fields.some((_,i) => !!s.values[q.id]?.[i]?.trim());
+
 export function examStatus(q: Drill, s: Sheet) {
   const values = s.values[q.id] ?? [];
   const present = (i:number) => !!values[i]?.trim();
-  if (!hasSteps(q,s) && !q.fields.some((_,i) => present(i))) return '空白';
-  if (q.fields.some((_,i) => present(i) && (!parseValue(values[i]) || /u/i.test(values[i])))) return '查格式';
+  if (!hasWork(q,s)) return '空白';
+  if (q.fields.some((_,i) => present(i) && !validEntry(values[i],q.fields[i]))) return '查格式';
   if (q.fields.some((_,i) => !present(i))) return '缺数值';
   return hasSteps(q,s) ? '已答' : '缺过程';
 }
@@ -137,13 +154,13 @@ export function followup(items:Drill[],r:Records,topic:number) {
 export function needsCorrection(result:Result|undefined, now:number) {
   return !!result && result.last!=='独立做对' && now-result.time < 3600000;
 }
-export function record(items:Drill[],r:Records,q:Drill,mode:Mode,values:string[],now:number) {
+export function record(items:Drill[],r:Records,q:Drill,mode:Mode,values:string[],now:number,opened=now) {
   const previous=r[q.id];
   for(const [id,other] of Object.entries(r)) {
     if(other.variant!==q.id || !other.due || other.due>now || id===q.id) continue;
-    if(mode==='独立做对' && !previous) {other.retained=true;delete other.due;delete other.variant;}
+    if(mode==='独立做对' && !previous && opened>=other.due) {other.retained=true;delete other.due;delete other.variant;}
     else {
-      // 做过或看过解析的题不能再作为这次独立复测。
+      // 到期前已打开的草稿、做过或看过解析的题都不能作为新题复测。
       const alternatives=items.filter(x=>x.topic===q.topic && x.id!==q.id && !r[x.id] && x.level!=='基础');
       other.variant=alternatives.find(x=>x.level===q.level)?.id ?? alternatives[0]?.id;
       if(other.variant) other.due=now+3600000;

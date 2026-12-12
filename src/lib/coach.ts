@@ -1,5 +1,6 @@
+import { studyStorage } from './study-storage';
 import { topics, training, exam, diagnostic, type Drill } from '../data/coach-bank';
-import { parseValue, checkValue, followup, record, points, duration, revisionTopic, needsCorrection, examStatus, needsReview, hasSteps, type Mode, type Records, type Sheet } from './coach-score';
+import { parseValue, validEntry, checkValue, followup, record, points, duration, revisionTopic, needsCorrection, examStatus, needsReview, hasSteps, hasWork, type Mode, type Records, type Sheet } from './coach-score';
 
 const $ = <T extends HTMLElement=HTMLElement>(s:string)=>document.querySelector<T>(s)!;
 const all = <T extends HTMLElement=HTMLElement>(s:string)=>Array.from(document.querySelectorAll<T>(s));
@@ -14,7 +15,7 @@ const qName=(q:Drill)=>q.level==='真题'||q.level==='模考' ? `20${q.id.split(
 const topicName=(t:number)=>topics[t][0];
 const format=(x:string|number)=>typeof x==='number' ? Number(x.toPrecision(6)) : x;
 const fmtTime=(n:number)=>[Math.floor(n/3600),Math.floor(n%3600/60),n%60].map(count).join(':');
-type Draft={values:string[], hint:boolean,wrong:boolean};
+type Draft={values:string[], hint:boolean,wrong:boolean,opened?:number};
 type State={
   records:Records, drafts:Record<string,Draft>, sheet?:Sheet, past:{auto:number,total:number,date:number,solo?:number,pending?:number}[],
   diagnostic:string[], placement?:Record<string, boolean>, lessonTask?:string, current:string, seen:boolean, plan:string, topic:number, level:string, view:string,
@@ -29,9 +30,15 @@ export function mountCoach() {
   const host=$('#camp-stage'), book=$('#camp-lessons'), tabs=$('#camp-tabs');
   const papers = new Map(all<HTMLTemplateElement>('template[data-paper]').map(t=>[t.dataset.paper!,t]));
   const scans = new Map(all<HTMLTemplateElement>('template[data-scan]').map(t=>[t.dataset.scan!,t]));
-  let s:State=empty;
-  try { s={...empty,...JSON.parse(localStorage.getItem(key)??'{}')}; }catch {$('#camp-error').hidden=false;}
-  const save=()=>{try{localStorage.setItem(key,JSON.stringify(s));}catch{$('#camp-error').hidden=false;}};
+  const store=studyStorage(key, message=>{
+    const status=$('#camp-error');
+    status.hidden=false;
+    status.textContent=message;
+    const label=document.getElementById('save-status');
+    if(label)label.textContent='模拟 15 分 · 仅保留在本页';
+  });
+  const s:State={...empty,...store.read()};
+  const save=()=>store.save(s);
   const done=(q:Drill)=>s.records[q.id]?.last==='独立做对';
   const seen=(q:Drill)=>!!s.records[q.id];
   const wrong=()=>training.filter(q=>seen(q)&&!done(q));
@@ -232,7 +239,7 @@ export function mountCoach() {
       const ok=checkValue(text,f);
       const msg=el.nextElementSibling!;
       if(!reveal && !text.trim()) return;
-      msg.textContent=ok?'✓ 正确':reveal?`参考答案　${format(expected)}`:!text.trim()?'还没填写':!result?'请检查输入格式':typeof expected==='string'?'检查箭尾、箭头和电阻值':result[0]*expected<0?'检查参考方向和正负号':'再检查列式、代入和单位';
+      msg.textContent=ok?'✓ 正确':reveal?`参考答案　${format(expected)}`:!text.trim()?'还没填写':!result||!validEntry(text,f)?'请检查输入格式':typeof expected==='string'?'检查箭尾、箭头和电阻值':result[0]*expected<0?'检查参考方向和正负号':'再检查列式、代入和单位';
       msg.className=ok?'ok':'miss';
       el.setAttribute('aria-invalid',String(!ok));
       if(!ok) correct=false;
@@ -241,7 +248,11 @@ export function mountCoach() {
   }
   function openTask(q:Drill,plan='') {
     s.plan=plan;s.current=q.id;
-    const draft=s.drafts[q.id]??={values:[],hint:false,wrong:false};
+    const draft=s.drafts[q.id]??={values:[],hint:false,wrong:false,opened:Date.now()};
+    // 旧版草稿没有首次打开时间，保留作答，但不能证明它是在到期后才看到的。
+    const opened=draft.opened??0;
+    const scheduled=pending().find(x=>s.records[x.id].variant===q.id);
+    const early=!!scheduled && opened<s.records[scheduled.id].due!;
     const isDiag=plan==='diagnostic';
     const isReview=plan==='review';
     const correcting=needsCorrection(s.records[q.id],Date.now());
@@ -249,10 +260,11 @@ export function mountCoach() {
     const steps=topics[q.topic];
     const src=papers.get(q.id)?.content.querySelector('.nudge p')?.textContent;
     const guided=q.level==='过渡';
-    const headline=isDiag?`入学诊断　${s.diagnostic.length+1} / 9`:isReview?'错题回练':reserved?'延迟变式':qName(q);
+    const headline=isDiag?`入学诊断　${s.diagnostic.length+1} / 9`:isReview?'错题回练':reserved&&!early?'延迟变式':qName(q);
     page(isDiag?0:2,`<div class="camp-heading"><div><small class="eyebrow">${headline}　/　${q.level}</small><h2>${topicName(q.topic)}</h2></div>${action(isDiag?'home':'bank',isDiag?'稍后继续':'返回题库')}</div>
       <div class="task-layout"><section class="task-main">${prompt(q)}
-      <form id="solve">${fields(q)}<small>支持小数、分数和 sqrt(2)，省略单位。数值相对误差限 0.5%，整数计数须精确。</small>
+      ${early?'<p class="quiet">这道题在复测前已打开，本次只计普通练习。还有未做过的变式时，系统会换题复测。</p>':''}
+      <form id="solve">${fields(q)}<small>支持小数、分数和 sqrt(2)，省略单位。数值相对误差限 0.5%，相角误差限 0.1°，整数计数须精确。</small>
       <div class="camp-actions" id="task-actions"><button class="button primary" type="submit">${guided?'核对已填步骤':'核对答案'}</button>
       ${isDiag?'':action('hint','第一步怎么写？') }${action('skip',isDiag?'不会，跳过':'看完整解法')}</div>
       <div id="coach-notice" role="status"></div></form>
@@ -298,7 +310,7 @@ export function mountCoach() {
         const r=s.records[q.id];
         if(r.attempts===1) r.first=mode;
         r.last=mode;
-      } else record(training,s.records,q,mode,[...draft.values],Date.now());
+      } else record(training,s.records,q,mode,[...draft.values],Date.now(),opened);
       if(isDiag) (s.placement??={})[q.id]=mode==='独立做对' && s.records[q.id].attempts===1;
       delete s.drafts[q.id];
       if(isDiag && !s.diagnostic.includes(q.id)) s.diagnostic.push(q.id);
@@ -324,7 +336,7 @@ export function mountCoach() {
       if(mode) finish(mode);
       else {
         // 展开解析即记入回练，避免切换页面后把本题算成没见过。
-        record(training,s.records,q,'看解析才会',[...draft.values],Date.now());
+        record(training,s.records,q,'看解析才会',[...draft.values],Date.now(),opened);
         delete s.drafts[q.id];
         s.view='report';
         save();
@@ -341,14 +353,14 @@ export function mountCoach() {
       if(inputs[0].disabled) return;
       if(guided && inputs.some(el=>!el.value.trim()) && inputs.some(el=>el.value.trim())) {
         const ok=markFields(q,draft.values,false);
-        if(!ok) draft.wrong=true;
+        if(inputs.some((el,i)=>el.value.trim() && validEntry(el.value,q.fields[i]) && !checkValue(el.value,q.fields[i]))) draft.wrong=true;
         notice.textContent=ok?'已填写的步骤正确。继续完成下一空。':'先修正标记的步骤，再继续计算。';
         inputs.find(el=>!el.value.trim() || el.getAttribute('aria-invalid')==='true')?.focus();
         save();return;
       }
-      if(inputs.some(el=>!el.value.trim()||!parseValue(el.value))) {
+      if(inputs.some((el,i)=>!validEntry(el.value,q.fields[i]))) {
         notice.textContent='请填写全部核对项。可用 2/3、3*sqrt(2)、(U-4)/2 等写法。';
-        inputs.find(el=>!el.value.trim()||!parseValue(el.value))?.focus();return;
+        inputs.find((el,i)=>!validEntry(el.value,q.fields[i]))?.focus();return;
       }
       if(markFields(q,draft.values,false)) reveal(draft.hint?'提示后做对':draft.wrong||correcting?'订正后做对':'独立做对');
       else if(isDiag) reveal('仍不会');
@@ -381,13 +393,13 @@ export function mountCoach() {
       <p>已练 ${items.length} / 168 题。下表按首次作答记录，重做不会改写首答。闭卷成绩单独统计。</p>
       <div class="marks practice-marks">${labels.map(l=>`<div><strong>${items.filter(q=>s.records[q.id].first===l).length}</strong>${l}</div>`).join('')}</div>
       <div class="camp-heading"><h2>换题复测</h2>${action('report','刷新到期时间')}</div>
-      <p>同一专题约一小时后换题复测。独立通过变式才标记“已复测”。</p>
+      <p>约一小时后再打开同专题的新题，首次独立答对才标记“已复测”。提前打开的题只计普通练习。</p>
       ${due.map(q=>`<div class="lineup"><b>${topicName(q.topic)}</b>${action('v:'+s.records[q.id].variant,'开始复测',true)}</div>`).join('')}
       ${waiting.map(q=>`<p>${topicName(q.topic)} · 约 ${Math.ceil((s.records[q.id].due!-Date.now())/60000)} 分钟后复测</p>`).join('')}
       <div class="camp-heading"><h2>按专题补缺</h2>${incorrect.length?action('redo','重练 '+incorrect.length+' 道',true):''}</div>
       ${order.map(t=>{
         const row=group(t), attempts=row.filter(seen), ok=row.filter(done), failed=attempts.length-ok.length;
-        const info=row.some(q=>s.records[q.id]?.retained)?'已复测':failed?'建议回练':!attempts.length?'待诊断':'继续巩固';
+        const info=failed?'还有 '+failed+' 题待回练':row.some(q=>s.records[q.id]?.retained)?'已复测':!attempts.length?'待诊断':'继续巩固';
         return `<div class="lineup"><b>${topicName(t)}</b><span>独立 ${ok.length} / 已练 ${attempts.length}</span>${sub(info)}${action('start-'+t,'推荐题')}</div>`;
       }).join('')}<h2>仍需独立完成</h2>${incorrect.length?list(incorrect):'<p>暂无待回练题。</p>'}`,'report');
   }
@@ -420,10 +432,8 @@ export function mountCoach() {
       <div class="camp-actions">${action('begin','开始 180 分钟模考',true)}${action('home','先继续学习')}</div></section>`,'exam');
     $('[data-action=begin]').onclick=()=>{s.seen=$<HTMLInputElement>('#seen-before').checked;startExam();};
   }
-  function hasWork(sheet:Sheet,q:Drill) {
-    return !!(sheet.marked[q.id]||sheet.work[q.id]?.trim()||sheet.values[q.id]?.some(x=>x.trim()));
-  }
   function endExam() {
+    if(!store.current()) return;
     const sheet=s.sheet!;
     if(sheet.end) return;
     sheet.end=Math.min(Date.now(),sheet.start+duration);
@@ -434,6 +444,7 @@ export function mountCoach() {
   }
   const expire=()=> {
     if(!active()) return false;
+    if(!store.current()) return true;
     if(Date.now()<s.sheet!.start+duration) return false;
     endExam();return true;
   };
@@ -447,7 +458,7 @@ export function mountCoach() {
       <div class="exam-tools"><button class="button" id="flag-question"></button><button class="text-button" id="next-incomplete"></button><button class="text-button" id="next-flag"></button></div>
       <div class="exam-numbers">${exam.map((_,i)=>`<button data-index="${i}" aria-current="${i===sheet.index}">${i+1}<small></small></button>`).join('')}</div>
       <div class="task-layout"><section class="task-main">
-      <div class="camp-heading"><h2>第 ${sheet.index+1} 题</h2>${sub('模拟 15 分 · 已自动记录')}</div>
+      <div class="camp-heading"><h2>第 ${sheet.index+1} 题</h2><span class="quiet" id="save-status">模拟 15 分</span></div>
       ${prompt(q)}${fields(q)}
       <small>只填数值，可用分数和 sqrt(2)。数值相对误差限 0.5%，相角误差限 0.1°。交卷前可修改。</small>
       </section>
@@ -493,6 +504,7 @@ export function mountCoach() {
       $('#answer-count').textContent='已填数值与过程 '+exam.filter(x=>examStatus(x,sheet)==='已答').length+' / 10 题。'+
         (status==='缺过程'?'本题尚未记录过程，交卷后将无法评步骤分。':status==='查格式'?'请检查数值格式，省略单位。':'');
       save();
+      $('#save-status').textContent='模拟 15 分 · '+($('#camp-error').hidden?'已自动记录':'仅保留在本页');
     }
     status();
     function select(n:number) {
@@ -502,7 +514,7 @@ export function mountCoach() {
     all('[data-index]').forEach((el,i)=>el.onclick=()=>select(i));
     insertImages(q);
     // 先检查截止时间，再将当前控件内容写入已保存的答卷。
-    const edited=[...vals];
+    const edited=q.fields.map((_,i)=>vals[i]??'');
     bindInputs(edited,()=>{if(!expire()){sheet.values[q.id]=[...edited];status();}});
     flag.onclick=()=>{if(!expire()){flagged[q.id]=!flagged[q.id];status();}};
     help.onchange=()=>{if(!expire()){assisted[q.id]=help.checked;status();}};
@@ -517,10 +529,10 @@ export function mountCoach() {
         return numbers.length ? label+' · 第 '+numbers.join('、')+' 题。' : '';
       };
       $('#confirm-desc').textContent=[
-        list('尚未作答',x=>!hasWork(sheet,x)),
+        list('尚未作答',x=>!hasWork(x,sheet)),
         list('数值未填全',x=>examStatus(x,sheet)==='缺数值'),
         list('数值格式有误',x=>examStatus(x,sheet)==='查格式'),
-        list('未记录过程，步骤分将锁定',x=>hasWork(sheet,x)&&!hasSteps(x,sheet)),
+        list('未记录过程，步骤分将锁定',x=>hasWork(x,sheet)&&!hasSteps(x,sheet)),
         list('标记待查',x=>!!flagged[x.id]),
         list('不计独立得分',x=>!!assisted[x.id]),
         '交卷后无法修改答案。'
@@ -568,7 +580,7 @@ export function mountCoach() {
       <div><strong>${solo}</strong>独立${next?'暂计':'得分'} / 150</div><div><strong>${target}</strong>${next?pending.length+' 题待自评':isRepeat()?'仅供订正':gap?'距 100 分':'本次训练目标'}</div></div>
       <p>${next?'还有 '+pending.length+' 道题记录了推导。请先核对纸面步骤，确认后再看差距和优先复习的专题。':'只给交卷前已写出的正确步骤计分。练习估分不能预测正式考试成绩。'}${score.total>solo?'独立得分已扣除靠猜或查资料所得的 '+(score.total-solo)+' 分。':''}</p>
       ${!next && priority.loss?`<div class="next-card"><div><b>先补 · ${topicName(priority.t)}</b><p>第 ${priority.numbers.join('、')} 题合计独立失分 ${priority.loss} 分。${topics[priority.t][3]}</p></div><div class="camp-actions">${action('learn-'+priority.t,'看对应讲解')}${action('start-'+priority.t,'针对训练',true)}</div></div>`:''}
-      ${rows.map(({q,i,score:r})=>`<button class="bank-row" data-action="grade:${i}"><span>第 ${i+1} 题</span><b>${topicName(q.topic)}<small>数值 ${r.auto}　步骤 ${r.manual}　${sheet.assisted?.[q.id]?'不计独立分':!hasWork(sheet,q)?'未答':!hasSteps(q,sheet)?'未记录过程':''}</small></b><strong>${needsReview(q,sheet)?'待自评':r.total+' / 15'} ↗</strong></button>`).join('')}
+      ${rows.map(({q,i,score:r})=>`<button class="bank-row" data-action="grade:${i}"><span>第 ${i+1} 题</span><b>${topicName(q.topic)}<small>数值 ${r.auto}　步骤 ${r.manual}　${sheet.assisted?.[q.id]?'不计独立分':!hasWork(q,sheet)?'未答':!hasSteps(q,sheet)?'未记录过程':''}</small></b><strong>${needsReview(q,sheet)?'待自评':r.total+' / 15'} ↗</strong></button>`).join('')}
       ${s.past.map((item,i)=>`<p>第 ${i+1} 次记录　${new Date(item.date).toLocaleDateString()}　${item.pending?'暂计 ':''}${item.total}/150（数值 ${item.auto}${item.solo!==undefined?'，独立 '+item.solo:''}）</p>`).join('')}
       <details class="fold"><summary>重新计时复练</summary><p>重新开始后保留本次总分记录，替换当前详细答卷。复练成绩不会作为首次闭卷成绩。</p>${action('retry-exam','确认开始复练')}</details>`,'exam');
   }
