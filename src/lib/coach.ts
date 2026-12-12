@@ -1,11 +1,11 @@
 import { topics, training, exam, diagnostic, type Drill } from '../data/coach-bank';
-import { parseValue, checkValue, followup, record, points, duration, type Mode, type Records, type Sheet } from './coach-score';
+import { parseValue, checkValue, followup, record, points, duration, revisionTopic, needsCorrection, examStatus, needsReview, hasSteps, type Mode, type Records, type Sheet } from './coach-score';
 
 const $ = <T extends HTMLElement=HTMLElement>(s:string)=>document.querySelector<T>(s)!;
 const all = <T extends HTMLElement=HTMLElement>(s:string)=>Array.from(document.querySelectorAll<T>(s));
 const id = (key:string)=>training.find(q=>q.id===key)!;
 const key='hwj-circuit-814-camp-v1';
-const labels=['独立做对','提示后做对','看解析才会','仍不会'] as const;
+const labels=['独立做对','提示后做对','订正后做对','看解析才会','仍不会'] as const;
 const group=(n:number)=>training.filter(q=>q.topic===n);
 const count=(n:number)=>String(n).padStart(2,'0');
 const sub=(s:string)=>`<span class="quiet">${s}</span>`;
@@ -16,8 +16,8 @@ const format=(x:string|number)=>typeof x==='number' ? Number(x.toPrecision(6)) :
 const fmtTime=(n:number)=>[Math.floor(n/3600),Math.floor(n%3600/60),n%60].map(count).join(':');
 type Draft={values:string[], hint:boolean,wrong:boolean};
 type State={
-  records:Records, drafts:Record<string,Draft>, sheet?:Sheet, past:{auto:number,total:number,date:number}[],
-  diagnostic:string[], current:string, seen:boolean, plan:string, topic:number, level:string, view:string,
+  records:Records, drafts:Record<string,Draft>, sheet?:Sheet, past:{auto:number,total:number,date:number,solo?:number,pending?:number}[],
+  diagnostic:string[], placement?:Record<string, boolean>, lessonTask?:string, current:string, seen:boolean, plan:string, topic:number, level:string, view:string,
 };
 const routeTimes=['08:00','09:40','11:10','11:40','13:00','14:40','17:20','16:20','17:40'];
 const order=[0,1,2,3,4,5,7,6,8];
@@ -38,7 +38,11 @@ export function mountCoach() {
   const pending=()=>training.filter(q=>s.records[q.id]?.due).sort((a,b)=>s.records[a.id].due!-s.records[b.id].due!);
   const ready=()=>pending().filter(q=>s.records[q.id].due!<=Date.now());
   const choose=(t:number)=>followup(training,s.records,t) ?? group(t)[0];
-  const nextTopic=()=>order.find(t=>!group(t).some(q=>q.level==='真题' && done(q))) ?? 0;
+  const passed=(q:Drill)=>s.placement?.[q.id] ?? (s.records[q.id]?.first==='独立做对');
+  const nextTopic=()=>revisionTopic(order,training,s.records,
+    diagnostic.filter(q=>s.diagnostic.includes(q.id) && !passed(q)).map(q=>q.topic));
+  const needsLesson=(t:number)=>s.diagnostic.includes(diagnostic[t].id) && !passed(diagnostic[t])
+    && !group(t).some(done);
   const active=()=>!!s.sheet && !s.sheet.end;
   const zoom=$<HTMLDialogElement>('#camp-zoom');
   const confirm=$<HTMLDialogElement>('#camp-confirm');
@@ -75,6 +79,7 @@ export function mountCoach() {
     const d=q && s.drafts[q.id];
     if (d) d.hint=true;
     backTask=q?.id??'';
+    s.lessonTask=backTask;
     page(1,'','book');host.hidden=true;book.hidden=false;
     $('#return-task').textContent=q ? '回到这道题' : '开始分层训练';
     const extra=$('#lesson-extra');
@@ -119,16 +124,19 @@ export function mountCoach() {
   }
   function home() {
     const next=diagnosticNext(), t=nextTopic(), scheduled=ready()[0];
-    const q=scheduled?id(s.records[scheduled.id].variant!):s.current&&s.drafts[s.current]?id(s.current):undefined;
+    const draft=s.current && s.drafts[s.current] ? id(s.current) : undefined;
+    const review=!draft && scheduled ? id(s.records[scheduled.id].variant!) : undefined;
+    const q=draft ?? review;
     const todo=q ?? next ?? choose(t);
-    const cap=scheduled?'到时复测':q?'继续上次练习':next?'先做入学诊断':'继续今日训练';
-    const desc=scheduled?'换道同专题题，看看脱离提示还会不会做。':q?qName(q):next?'9 道短题定位薄弱点，不会可跳过。':'先攻克还没有独立做对真题的专题。';
+    const teach=!q && !next && needsLesson(t);
+    const cap=review?'到时复测':draft?'继续上次练习':next?'先做入学诊断':(teach?'先补讲解 · ':'下一专题 · ')+topicName(t);
+    const desc=review?'换道同专题题，看看脱离提示还会不会做。':draft?topicName(draft.topic)+' · '+qName(draft):next?'9 道短题定位薄弱点，不会可跳过。':teach?topics[t][3]:'先列式，再尝试独立完成一道原题。';
     page(0,`<section class="camp-intro"><div><small class="eyebrow">兰州交通大学　/　814 电路</small>
       <h1>电路原理 · 百分冲刺班</h1>
       <p>目标 100 / 150 分。先学会列式，再用没练过的整卷检验。</p></div>
       <div class="goal"><b>${training.filter(q=>q.level==='真题'&&done(q)).length} <span>/ 70</span></b>独立做对真题</div></section>
       <div class="next-card"><div><b>${cap}</b><p>${desc}</p></div>
-      <div class="camp-actions">${action('go',q?'继续做题':next?`开始诊断 · ${s.diagnostic.length}/9`:'继续训练',true)}${action('starter','先学第一课')}</div></div>
+      <div class="camp-actions">${action(teach?'learn-'+t:'go',teach?'看对应讲解':review?'开始复测':draft?'继续做题':next?`开始诊断 · ${s.diagnostic.length}/9`:'继续训练',true)}${next?action('starter','先学第一课'):action('diag','看诊断结果')}</div></div>
       <div id="map-slot"></div>
       <section class="route"><div class="camp-heading"><h2>一天学习安排</h2>${action('bank','全部题库 · 178 题')}</div>
       <p>07:30 开始，净学习 12 小时 50 分。按掌握程度跳过已会内容，每个专题先独立完成一道真题。训练记录保存在当前浏览器。</p>
@@ -138,7 +146,7 @@ export function mountCoach() {
       <div class="lineup"><time>22:00</time><strong>错题与公式回忆</strong>${sub('40 分')}${action('report','复盘')}</div>
       <p>按邱关源原著《电路》第 6 版选讲。54 道基础题、44 道过渡题、70 道历年训练题、10 道模考题。时间紧时优先做诊断推荐题。</p></section>`,'home');
     map();
-    $('[data-action=go]').onclick=()=>openTask(todo,scheduled?'variant':q?s.plan:next?'diagnostic':'');
+    if(!teach) $('[data-action=go]').onclick=()=>openTask(todo,review?'variant':draft?s.plan:next?'diagnostic':'');
   }
 
   function filters(names:string[],selected:string,attr:string) {
@@ -236,6 +244,7 @@ export function mountCoach() {
     const draft=s.drafts[q.id]??={values:[],hint:false,wrong:false};
     const isDiag=plan==='diagnostic';
     const isReview=plan==='review';
+    const correcting=needsCorrection(s.records[q.id],Date.now());
     const reserved=plan==='variant';
     const steps=topics[q.topic];
     const src=papers.get(q.id)?.content.querySelector('.nudge p')?.textContent;
@@ -256,6 +265,7 @@ export function mountCoach() {
     const notice=$('#coach-notice');
     const inputs=all<HTMLInputElement>('[data-entry]');
     bindInputs(draft.values,save);
+    if(correcting && !isDiag) notice.textContent='这道题刚刚看过反馈。现在重算只记订正，一小时后可独立再做。';
     function hint(){
       draft.hint=true;save();
       $('#clue').hidden=false;
@@ -272,7 +282,7 @@ export function mountCoach() {
         const todo=diagnosticNext();
         if(todo) openTask(todo,'diagnostic');else diagnosis();
       } else if(isReview || reserved) {
-        const todo=wrong().find(x=>x.id!==q.id);
+        const todo=wrong().find(x=>training.indexOf(x)>training.indexOf(q));
         if(isReview && todo) openTask(todo,'review');else report();
       } else {
         const after=choose(q.topic);
@@ -283,15 +293,20 @@ export function mountCoach() {
         else openTask(group(q.topic).find(x=>!seen(x))??q);
       }
     };
-    function finish(mode:Mode) {
-      record(training,s.records,q,mode,[...draft.values],Date.now());
+    function finish(mode:Mode,alreadyRecorded=false) {
+      if(alreadyRecorded) {
+        const r=s.records[q.id];
+        if(r.attempts===1) r.first=mode;
+        r.last=mode;
+      } else record(training,s.records,q,mode,[...draft.values],Date.now());
+      if(isDiag) (s.placement??={})[q.id]=mode==='独立做对' && s.records[q.id].attempts===1;
       delete s.drafts[q.id];
       if(isDiag && !s.diagnostic.includes(q.id)) s.diagnostic.push(q.id);
       s.view=isDiag?'diag':'report';save();
       notice.className=mode==='独立做对'?'ok':'quiet';
       notice.textContent=mode+' · '+(isDiag?'诊断已记录':mode==='独立做对'?'请对照关键步骤，确认过程也正确。':'已加入回练队列。');
       const label=isDiag?(diagnosticNext()?'下一道诊断题':'查看诊断结果'):reserved?'返回报告':isReview?'继续回练':q.level==='真题'&&done(q)?'继续下一专题':'下一道推荐题';
-      $('#after-task').innerHTML=action('next',label,true)+(isDiag?'':action('restart','重新独立做')+action('review-lesson','复习本节'));
+      $('#after-task').innerHTML=action('next',label,true)+(isDiag?'':action('restart','遮住答案重算')+action('review-lesson','复习本节'));
       $('[data-action=next]').onclick=next;
       if(!isDiag) {
         const lessonButton=host.querySelector<HTMLElement>('[data-action=lesson]');
@@ -308,11 +323,15 @@ export function mountCoach() {
       solution(q);
       if(mode) finish(mode);
       else {
-        draft.hint=true;save();
-        notice.textContent='请沿着解法自己再推一遍，然后记录掌握情况。';
+        // 展开解析即记入回练，避免切换页面后把本题算成没见过。
+        record(training,s.records,q,'看解析才会',[...draft.values],Date.now());
+        delete s.drafts[q.id];
+        s.view='report';
+        save();
+        notice.textContent='已记入回练。请沿着解法再推一遍，若仍不理解，请标记「仍不会」。';
         $('#after-task').innerHTML=action('understood','看解析才会',true)+action('stuck','仍不会');
-        $('[data-action=understood]').onclick=()=>finish('看解析才会');
-        $('[data-action=stuck]').onclick=()=>finish('仍不会');
+        $('[data-action=understood]').onclick=()=>finish('看解析才会',true);
+        $('[data-action=stuck]').onclick=()=>finish('仍不会',true);
       }
       notice.scrollIntoView({block:'center'});
     }
@@ -331,7 +350,7 @@ export function mountCoach() {
         notice.textContent='请填写全部核对项。可用 2/3、3*sqrt(2)、(U-4)/2 等写法。';
         inputs.find(el=>!el.value.trim()||!parseValue(el.value))?.focus();return;
       }
-      if(markFields(q,draft.values,false)) reveal(draft.hint||draft.wrong?'提示后做对':'独立做对');
+      if(markFields(q,draft.values,false)) reveal(draft.hint?'提示后做对':draft.wrong||correcting?'订正后做对':'独立做对');
       else if(isDiag) reveal('仍不会');
       else {
         draft.wrong=true;save();
@@ -342,12 +361,16 @@ export function mountCoach() {
   function diagnosis() {
     const todo=diagnosticNext();
     if(todo) {openTask(todo,'diagnostic');return;}
-    const n=diagnostic.filter(q=>s.records[q.id]?.first==='独立做对').length;
+    const n=diagnostic.filter(passed).length;
+    const t=nextTopic();
+    const first=needsLesson(t);
     page(0,`<h1>入学诊断 · ${n} / 9</h1><p>按首次独立完成情况选择起点。这是基础筛查，无法折算成 150 分卷面成绩。</p>
-      ${order.map(t=>{
-        const passed=s.records[diagnostic[t].id].first==='独立做对';
-        return `<div class="lineup"><time>${count(t+1)}</time><b>${topicName(t)}</b>${sub(passed?'直接练列式':'先补知识点')}<div>${action('learn-'+t,'讲解') }${action('start-'+t,'去练习')}</div></div>`;
-      }).join('')}<div class="camp-actions">${action('start-'+nextTopic(),'开始今日推荐',true)}${action('home','查看时间表')}</div>`,'diag');
+      <section class="next-card"><div><b>${first?'优先补习':'推荐训练'} · ${topicName(t)}</b><p>${topics[t][3]}</p></div>
+        <div class="camp-actions">${action((first?'learn-':'start-')+t,first?'先学这一节':'开始列式',true)}${action((first?'start-':'learn-')+t,first?'直接练习':'回顾讲解')}</div>
+      </section>
+      ${order.map((t,index)=>{
+        return `<div class="lineup diag-row"><b>${count(index+1)}　${topicName(t)}</b>${sub(passed(diagnostic[t])?'直接练列式':'先补知识点')}<div>${action('learn-'+t,'讲解') }${action('start-'+t,'去练习')}</div></div>`;
+      }).join('')}<div class="camp-actions">${action((first?'learn-':'start-')+t,first?'先补知识点':'开始今日推荐',true)}${action('home','查看时间表')}</div>`,'diag');
   }
   function report() {
     const items=training.filter(seen);
@@ -356,7 +379,7 @@ export function mountCoach() {
     const waiting=pending().filter(q=>!due.includes(q));
     page(5,`<div class="camp-heading"><h1>学习报告</h1>${s.sheet?.end?action('exam','看模考卷面分'):action('exam','进入闭卷模考')}</div>
       <p>已练 ${items.length} / 168 题。下表按首次作答记录，重做不会改写首答。闭卷成绩单独统计。</p>
-      <div class="marks">${labels.map(l=>`<div><strong>${items.filter(q=>s.records[q.id].first===l).length}</strong>${l}</div>`).join('')}</div>
+      <div class="marks practice-marks">${labels.map(l=>`<div><strong>${items.filter(q=>s.records[q.id].first===l).length}</strong>${l}</div>`).join('')}</div>
       <div class="camp-heading"><h2>换题复测</h2>${action('report','刷新到期时间')}</div>
       <p>同一专题约一小时后换题复测。独立通过变式才标记“已复测”。</p>
       ${due.map(q=>`<div class="lineup"><b>${topicName(q.topic)}</b>${action('v:'+s.records[q.id].variant,'开始复测',true)}</div>`).join('')}
@@ -377,7 +400,8 @@ export function mountCoach() {
     if(active()) return showExam();
     if(s.sheet?.end) {
       const {auto,total}=totals(s.sheet);
-      s.past.push({auto,total,date:s.sheet.end});
+      const {solo,pending}=assessment(s.sheet);
+      s.past.push({auto,total,date:s.sheet.end,solo,pending:pending.length});
     }
     s.sheet={start:Date.now(),index:0,values:{},work:{},marked:{},credit:{}};
     showExam();
@@ -391,7 +415,7 @@ export function mountCoach() {
       <ol><li>开始后按真实时间倒计时。刷新保留答案，关闭页面也不暂停。到时锁卷，重新打开时自动结算。</li>
       <li>整卷隔离于训练题库。答题中不显示提示、正误或解析。每题在纸上完整作答，网页填写结果，并确认有纸面过程或输入关键方程。</li>
       <li>每题按 15 分训练。结果全对得 5 分，另两项纸面步骤各 5 分，交卷后对照自评。没有预先记录过程的题不开放步骤分。</li>
-      <li>评分为练习估算。只看过答案、未写在卷面上的步骤请勿勾选。</li></ol>
+      <li>不确定的题可以标记待查，不影响分数。靠猜或看过资料的题请另勾选，独立得分会扣除该题。只给纸面上已写出的正确步骤计分。</li></ol>
       <label class="mark"><input type="checkbox" id="seen-before">我已提前看过这套题或解析，本次按复练记录</label>
       <div class="camp-actions">${action('begin','开始 180 分钟模考',true)}${action('home','先继续学习')}</div></section>`,'exam');
     $('[data-action=begin]').onclick=()=>{s.seen=$<HTMLInputElement>('#seen-before').checked;startExam();};
@@ -420,27 +444,54 @@ export function mountCoach() {
     const q=exam[sheet.index];
     page(4,`<section class="running-exam">
       <div class="exam-clock"><b>2021 原卷 · ${isRepeat()?'复练':'闭卷'}</b><time id="time-left"></time>${action('finish','交卷')}</div>
+      <div class="exam-tools"><button class="button" id="flag-question"></button><button class="text-button" id="next-incomplete"></button><button class="text-button" id="next-flag"></button></div>
       <div class="exam-numbers">${exam.map((_,i)=>`<button data-index="${i}" aria-current="${i===sheet.index}">${i+1}<small></small></button>`).join('')}</div>
       <div class="task-layout"><section class="task-main">
       <div class="camp-heading"><h2>第 ${sheet.index+1} 题</h2>${sub('模拟 15 分 · 已自动记录')}</div>
       ${prompt(q)}${fields(q)}
       <small>只填数值，可用分数和 sqrt(2)。数值相对误差限 0.5%，相角误差限 0.1°。交卷前可修改。</small>
-      <div class="camp-actions">${sheet.index?action('prev-exam','上一题'):''}${sheet.index<9?action('next-exam','下一题 →',true):action('finish','检查并交卷',true)}</div></section>
+      </section>
       <aside class="helps"><b>保留解题过程</b>
       <p>在纸上完整写出原题要求的每个小问，包括图形和表达式。交卷后据此核算步骤分。</p>
       <label class="mark"><input type="checkbox" id="has-paper">本题已写纸面过程</label>
       <label>也可在这里写关键方程<textarea id="workings" maxlength="1500" rows="6" placeholder="只保存，不提前判题"></textarea></label>
-      <p id="answer-count"></p></aside></div></section>`,'exam');
+      <label class="mark"><input type="checkbox" id="assisted">靠猜或查过资料，本题不计入独立得分</label>
+      <p id="answer-count"></p></aside></div>
+      <div class="camp-actions exam-next">${sheet.index?action('prev-exam','上一题'):''}${sheet.index<9?action('next-exam','下一题 →',true):action('finish','检查并交卷',true)}</div></section>`,'exam');
     const vals=sheet.values[q.id]??=[];
     const mark=$<HTMLInputElement>('#has-paper');
     const work=$<HTMLTextAreaElement>('#workings');
     mark.checked=!!sheet.marked[q.id];work.value=sheet.work[q.id]??'';
+    const flagged=sheet.flagged??={};
+    const assisted=sheet.assisted??={};
+    const flag=$<HTMLButtonElement>('#flag-question'), help=$<HTMLInputElement>('#assisted');
+    help.checked=!!assisted[q.id];
+    const checkLater=$<HTMLButtonElement>('#next-flag');
+    const checkMissing=$<HTMLButtonElement>('#next-incomplete');
     function status() {
+      flag.textContent=flagged[q.id]?'✓ 取消待查':'标记待查';
+      flag.setAttribute('aria-pressed',String(!!flagged[q.id]));
+      const other=exam.map((_,i)=>(i+sheet.index+1)%exam.length).slice(0,-1);
+      const missing=other.find(i=>examStatus(exam[i],sheet)!=='已答');
+      const later=other.find(i=>flagged[exam[i].id]);
+      checkLater.hidden=later===undefined;
+      checkMissing.hidden=missing===undefined;
+      if(later!==undefined) {
+        checkLater.textContent='回查第 '+(later+1)+' 题';
+        checkLater.onclick=()=>select(later);
+      }
+      if(missing!==undefined) {
+        checkMissing.textContent='下一道未完成';
+        checkMissing.onclick=()=>select(missing);
+      }
       all('[data-index]').forEach((el,i)=>{
         const item=exam[i];
-        el.querySelector('small')!.textContent=item.fields.every((_,j)=>sheet.values[item.id]?.[j]?.trim())?'已填':hasWork(sheet,item)?'部分':'空白';
+        el.querySelector('small')!.textContent=flagged[item.id]?'待查':examStatus(item,sheet);
+        el.setAttribute('aria-label','第 '+(i+1)+' 题，'+(flagged[item.id]?'待查，':'')+examStatus(item,sheet));
       });
-      $('#answer-count').textContent=`已作答 ${exam.filter(x=>hasWork(sheet,x)).length} / 10 题，含部分作答。`;
+      const status=examStatus(q,sheet);
+      $('#answer-count').textContent='已填数值与过程 '+exam.filter(x=>examStatus(x,sheet)==='已答').length+' / 10 题。'+
+        (status==='缺过程'?'本题尚未记录过程，交卷后将无法评步骤分。':status==='查格式'?'请检查数值格式，省略单位。':'');
       save();
     }
     status();
@@ -453,14 +504,27 @@ export function mountCoach() {
     // 先检查截止时间，再将当前控件内容写入已保存的答卷。
     const edited=[...vals];
     bindInputs(edited,()=>{if(!expire()){sheet.values[q.id]=[...edited];status();}});
+    flag.onclick=()=>{if(!expire()){flagged[q.id]=!flagged[q.id];status();}};
+    help.onchange=()=>{if(!expire()){assisted[q.id]=help.checked;status();}};
     mark.onchange=()=>{if(!expire()){sheet.marked[q.id]=mark.checked;status();}};
     work.oninput=()=>{if(!expire()){sheet.work[q.id]=work.value;status();}};
     if(sheet.index) $('[data-action=prev-exam]').onclick=()=>select(sheet.index-1);
     if(sheet.index<9) $('[data-action=next-exam]').onclick=()=>select(sheet.index+1);
     all('[data-action=finish]').forEach(b=>b.onclick=()=>{
       if(expire()) return;
-      const missing=exam.filter(item=>!item.fields.every((_,i)=>sheet.values[item.id]?.[i]?.trim())).length;
-      $('#confirm-desc').textContent=`有 ${missing} 道题的数值尚未填全。交卷后无法修改答卷，随后请核对纸面步骤。`;
+      const list=(label:string,match:(item:Drill)=>boolean)=>{
+        const numbers=exam.flatMap((item,i)=>match(item)?[i+1]:[]);
+        return numbers.length ? label+' · 第 '+numbers.join('、')+' 题。' : '';
+      };
+      $('#confirm-desc').textContent=[
+        list('尚未作答',x=>!hasWork(sheet,x)),
+        list('数值未填全',x=>examStatus(x,sheet)==='缺数值'),
+        list('数值格式有误',x=>examStatus(x,sheet)==='查格式'),
+        list('未记录过程，步骤分将锁定',x=>hasWork(sheet,x)&&!hasSteps(x,sheet)),
+        list('标记待查',x=>!!flagged[x.id]),
+        list('不计独立得分',x=>!!assisted[x.id]),
+        '交卷后无法修改答案。'
+      ].filter(Boolean).join('\n');
       confirm.returnValue='';
       confirm.showModal();
     });
@@ -475,25 +539,43 @@ export function mountCoach() {
   }
   confirm.addEventListener('close',()=>{if(confirm.returnValue==='submit' && active()) endExam();});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden) expire();});
+  function assessment(sheet:Sheet) {
+    const rows=exam.map((q,i)=>{
+      const score=points(q,sheet);
+      const independent=sheet.assisted?.[q.id]?0:score.total;
+      return {q,i,score,independent,lost:15-independent};
+    });
+    const pending=rows.filter(r=>needsReview(r.q,sheet));
+    const solo=rows.reduce((sum,r)=>sum+r.independent,0);
+    return {rows,pending,solo};
+  }
   function scorecard() {
     const sheet=s.sheet!, score=totals(sheet);
     const time=fmtTime(Math.floor((sheet.end!-sheet.start)/1000));
-    const lost=exam.map((q,i)=>({q,i,lost:15-points(q,sheet).total})).filter(x=>x.lost>0).sort((a,b)=>b.lost-a.lost);
-    const shortfall=Math.max(0,100-score.total);
+    const {rows,pending,solo}=assessment(sheet);
+    const lost=rows.filter(r=>r.lost>0).sort((a,b)=>b.lost-a.lost);
+    const gap=Math.max(0,100-solo);
+    const next=pending[0];
+    const priority=order.map(t=>({
+      t,loss:lost.filter(r=>r.q.topic===t).reduce((sum,r)=>sum+r.lost,0),
+      numbers:lost.filter(r=>r.q.topic===t).map(r=>r.i+1)
+    })).sort((a,b)=>b.loss-a.loss)[0];
+    const target=next?'待核分':isRepeat()?'复练':gap||'已达';
     page(4,`<div class="camp-heading"><div><small class="eyebrow">2021 电路原卷 · ${isRepeat()?'复练记录':'首次闭卷'} · 用时 ${time}</small>
-      <h1>模拟成绩　${score.total} / 150</h1></div>${action('grade:0','逐题核分',true)}</div>
-      <div class="score-track"><div style="width:${100*score.total/150}%"></div></div>
+      <h1>${next?'暂计':'模拟成绩'}　${score.total} / 150</h1></div>${action('grade:'+(next?.i??0),next?'从第 '+(next.i+1)+' 题核分':'逐题回看',true)}</div>
+      <div class="score-track"><div style="width:${100*solo/150}%"></div></div>
       <div class="marks"><div><strong>${score.auto}</strong>数值分 / 50</div><div><strong>${score.manual}</strong>步骤自评 / 100</div>
-      <div><strong>${shortfall||'已达'}</strong>${shortfall?'距 100 分':'本次训练目标'}</div><div><strong>${lost.length}</strong>待补题目</div></div>
-      <p>本页初始只计数值分。点击每道题，对照交卷前的推导勾选步骤，分数即时更新。自评不等同于正式阅卷，一次达标不能证明稳定过线。</p>
-      ${lost.length?`<div class="next-card"><div><b>优先补习 · ${topicName(lost[0].q.topic)}</b><p>第 ${lost[0].i+1} 题还差 ${lost[0].lost} 分。先核分，再换一道同专题题。</p></div>${action('start-'+lost[0].q.topic,'针对训练')}</div>`:''}
-      ${exam.map((q,i)=>{const r=points(q,sheet);return `<button class="bank-row" data-action="grade:${i}"><span>第 ${i+1} 题</span><b>${topicName(q.topic)}<small>数值 ${r.auto}　步骤 ${r.manual}　${hasWork(sheet,q)?'':'未答'}</small></b><strong>${r.total} / 15 ↗</strong></button>`;}).join('')}
-      ${s.past.map((item,i)=>`<p>第 ${i+1} 次记录　${new Date(item.date).toLocaleDateString()}　${item.total}/150（数值 ${item.auto}）</p>`).join('')}
+      <div><strong>${solo}</strong>独立${next?'暂计':'得分'} / 150</div><div><strong>${target}</strong>${next?pending.length+' 题待自评':isRepeat()?'仅供订正':gap?'距 100 分':'本次训练目标'}</div></div>
+      <p>${next?'还有 '+pending.length+' 道题记录了推导。请先核对纸面步骤，确认后再看差距和优先复习的专题。':'只给交卷前已写出的正确步骤计分。练习估分不能预测正式考试成绩。'}${score.total>solo?'独立得分已扣除靠猜或查资料所得的 '+(score.total-solo)+' 分。':''}</p>
+      ${!next && priority.loss?`<div class="next-card"><div><b>先补 · ${topicName(priority.t)}</b><p>第 ${priority.numbers.join('、')} 题合计独立失分 ${priority.loss} 分。${topics[priority.t][3]}</p></div><div class="camp-actions">${action('learn-'+priority.t,'看对应讲解')}${action('start-'+priority.t,'针对训练',true)}</div></div>`:''}
+      ${rows.map(({q,i,score:r})=>`<button class="bank-row" data-action="grade:${i}"><span>第 ${i+1} 题</span><b>${topicName(q.topic)}<small>数值 ${r.auto}　步骤 ${r.manual}　${sheet.assisted?.[q.id]?'不计独立分':!hasWork(sheet,q)?'未答':!hasSteps(q,sheet)?'未记录过程':''}</small></b><strong>${needsReview(q,sheet)?'待自评':r.total+' / 15'} ↗</strong></button>`).join('')}
+      ${s.past.map((item,i)=>`<p>第 ${i+1} 次记录　${new Date(item.date).toLocaleDateString()}　${item.pending?'暂计 ':''}${item.total}/150（数值 ${item.auto}${item.solo!==undefined?'，独立 '+item.solo:''}）</p>`).join('')}
       <details class="fold"><summary>重新计时复练</summary><p>重新开始后保留本次总分记录，替换当前详细答卷。复练成绩不会作为首次闭卷成绩。</p>${action('retry-exam','确认开始复练')}</details>`,'exam');
   }
   function grade(i:number) {
     const sheet=s.sheet!,q=exam[i],values=sheet.values[q.id]??[];
-    const eligible=!!(sheet.marked[q.id]||sheet.work[q.id]?.trim());
+    const eligible=hasSteps(q,sheet);
+    const reviewed=sheet.reviewed??={};
     const flags=sheet.credit[q.id]??=[false,false];
     page(4,`<div class="camp-heading"><h2>第 ${i+1} 题 · ${topicName(q.topic)}</h2>${action('exam','返回总分')}</div>
       <div class="task-layout"><section class="task-main">${prompt(q)}<h3>交卷答案</h3>${fields(q)}
@@ -502,7 +584,7 @@ export function mountCoach() {
       <p>${eligible?'只勾选在交卷前已正确写出的步骤，等价推导也可。':'交卷前未记录推导，步骤分锁定。仍可学习下面的完整解法。'}</p>
       ${q.steps.slice(0,2).map((step,j)=>`<label class="mark rubric"><input data-step="${j}" type="checkbox" ${eligible?'':'disabled'} ${flags[j]?'checked':''}><span><b>步骤 ${j+1} · 5 分</b><br>${step}</span></label>`).join('')}
       <p><b>结果 · 5 分</b><br>${q.steps[2]}</p>
-      <div class="camp-actions">${i<9?action('grade:'+(i+1),'下一题核分',true):action('exam','查看成绩',true)}${action('start-'+q.topic,'补同类题')}</div></section></div>`,'exam');
+      <div class="camp-actions">${eligible?action('confirm-grade','确认本题估分',true):''}${i<9?action('grade:'+(i+1),'下一题',!eligible):action('exam','查看成绩',!eligible)}${action('start-'+q.topic,'补同类题')}</div></section></div>`,'exam');
     insertImages(q);
     all<HTMLInputElement>('[data-entry]').forEach((el,j)=>{el.value=values[j]??'';el.disabled=true;el.placeholder='未填';});
     markFields(q,values,true);
@@ -512,7 +594,22 @@ export function mountCoach() {
       $('#subtotal').textContent=`本题 ${r.total} / 15　全卷 ${totals(sheet).total} 分`;
       save();
     }
-    all<HTMLInputElement>('[data-step]').forEach((b,j)=>b.onchange=()=>{flags[j]=b.checked;update();});
+    const accept=host.querySelector<HTMLButtonElement>('[data-action=confirm-grade]');
+    if(accept) {
+      if(reviewed[q.id]) accept.textContent='已确认 · 继续';
+      accept.onclick=()=>{
+        reviewed[q.id]=true;
+        save();
+        const next=exam.findIndex(item=>needsReview(item,sheet));
+        if(next>=0) grade(next); else scorecard();
+      };
+    }
+    all<HTMLInputElement>('[data-step]').forEach((b,j)=>b.onchange=()=>{
+      flags[j]=b.checked;
+      delete reviewed[q.id];
+      if(accept) accept.textContent='确认本题估分';
+      update();
+    });
     update();
   }
   function tab(n:number) {
@@ -548,5 +645,17 @@ export function mountCoach() {
   if(active()) showExam();
   else if(s.view==='task' && s.drafts[s.current] && id(s.current)) openTask(id(s.current),s.plan);
   else if(s.view==='exam' && s.sheet?.end) scorecard();
+  else if(s.view==='diag') diagnosis();
+  else if(s.view==='report') report();
+  else if(s.view==='bank') bank();
+  else if(s.view==='book') {
+    const q=s.lessonTask ? id(s.lessonTask) : undefined;
+    const fromExercise=q && s.drafts[q.id];
+    showLesson(q);
+    if(q && !fromExercise) {
+      backTask=choose(q.topic).id;
+      $('#return-task').textContent='试一道本专题训练';
+    }
+  }
   else home();
 }

@@ -69,3 +69,48 @@ test('模考数值分和步骤分隔离，空答不能认领步骤，满分为 1
   s.values['21-1']=[''];
   assert.equal(total(),145);
 });
+
+import { revisionTopic, examStatus, needsReview, needsCorrection } from '../src/lib/coach-score.ts';
+test('诊断先补没掌握的专题，已能独立做真题的专题后移',()=>{
+  const r={};
+  assert.equal(revisionTopic([0,1,2],training,r,[1,2]),1);
+  const q=training.find(q=>q.topic===1 && q.level==='真题');
+  record(training,r,q,'独立做对',[],100);
+  assert.equal(revisionTopic([0,1,2],training,r,[1,2]),2);
+  assert.equal(revisionTopic([0,1,2],training,r,[]),0);
+});
+test('看过答案后订正不算独立，失败复测须换掉见过的题目',()=>{
+  const r={}, q=diagnostic[0];
+  record(training,r,q,'看解析才会',[],100);
+  assert.ok(needsCorrection(r[q.id],3600099));
+  assert.equal(needsCorrection(r[q.id],3600100),false);
+  const variant=training.find(x=>x.id===r[q.id].variant);
+  assert.notEqual(followup(training,r,0).id,variant.id);
+  record(training,r,variant,'仍不会',[],3600200);
+  const other=training.find(x=>x.id===r[q.id].variant);
+  assert.notEqual(other.id,variant.id);
+  assert.equal(r[q.id].due,7200200);
+  record(training,r,other,'独立做对',[],7200201);
+  assert.ok(r[q.id].retained);
+  record(training,r,q,'独立做对',[],7400000);
+  assert.ok(r[q.id].retained);
+});
+test('答题卡仅查格式与完整性，不泄露答案，零分步骤也可确认',()=>{
+  const s={start:1,index:0,values:{},work:{},marked:{},credit:{}};
+  const q=exam[0];
+  assert.equal(examStatus(q,s),'空白');
+  s.values[q.id]=['1/0'];
+  assert.equal(examStatus(q,s),'查格式');
+  s.values[q.id]=['0'];
+  assert.equal(examStatus(q,s),'缺过程');
+  s.marked[q.id]=true;
+  assert.equal(examStatus(q,s),'已答');
+  s.values[q.id]=[''];
+  assert.equal(examStatus(q,s),'缺数值');
+  assert.equal(needsReview(q,s),false);
+  s.end=2;
+  assert.equal(needsReview(q,s),true);
+  s.reviewed={[q.id]:true};
+  assert.equal(needsReview(q,s),false);
+  assert.equal(points(q,s).total,0);
+});
