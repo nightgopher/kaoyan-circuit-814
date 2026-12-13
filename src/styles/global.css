@@ -37,6 +37,7 @@ code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
 .brand small{display:block;color:var(--muted);font-size:.72rem;font-weight:500}
 .header nav{display:flex;gap:6px;flex-wrap:wrap}
 .header nav a{color:var(--muted);text-decoration:none;font-size:.86rem;padding:8px 12px;border-radius:7px}
+.header nav a[aria-current=page]{font-weight:700;color:var(--primary);background:var(--tint)}
 .header nav a:hover{background:var(--tint);color:var(--primary)}
 
 main{max-width:1180px;margin:0 auto;padding:36px clamp(20px,4vw,48px) 0}
@@ -68,4 +69,12 @@ main{max-width:1180px;margin:0 auto;padding:36px clamp(20px,4vw,48px) 0}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
   html{scroll-behavior:auto}
+}
+
+@media(max-width:480px){
+  .header{gap:6px;padding:10px 14px}
+  .header .brand{gap:7px;font-size:.94rem}
+  .header .brand small{font-size:.64rem}
+  .header .brand-symbol{width:32px;height:36px}
+  .header nav a{padding:9px 6px}
 }

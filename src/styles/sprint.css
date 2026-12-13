@@ -60,9 +60,6 @@
   #work {padding-left:22px}
 }
 @media(max-width:800px) {
-  .header:has(+ main .sprint) {min-height:60px;padding:8px 18px;gap:8px}
-  .header:has(+ main .sprint) .brand small {display:none}
-  .header:has(+ main .sprint) .brand-symbol {width:34px;height:34px}
   .sprint-top {margin-bottom:16px}
   .sprint h1 {font-size:1.55rem}
   .sprint-top p {font-size:.83rem}
@@ -86,7 +83,6 @@
   .report-row {gap:2px}
 }
 @media(max-width:540px) {
-  .header:has(+ main .sprint) nav a:not(:last-child) {display:none}
   .choices:has(.katex .msupsub),.choices:has(.quiz-option span:last-child:not(:has(.katex))) {grid-template-columns:1fr}
 }
 #numbers {padding-right:5px}

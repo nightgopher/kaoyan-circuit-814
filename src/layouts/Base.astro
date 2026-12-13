@@ -6,7 +6,8 @@ interface Props {
   description: string;
 }
 const { title, description } = Astro.props;
-const base = import.meta.env.BASE_URL;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const math = Astro.url.pathname === base + 'math1/';
 ---
 <!doctype html>
 <html lang="zh-CN">
@@ -15,22 +16,22 @@ const base = import.meta.env.BASE_URL;
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{title}</title>
   <meta name="description" content={description}>
-  <link rel="canonical" href={Astro.site}>
+  <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)}>
   <link rel="icon" href={base+'favicon.svg'} type="image/svg+xml">
   <meta name="theme-color" content="#2445a5">
 </head>
 <body>
   <a class="skip" href="#main">跳到主要内容</a>
   <header class="header">
-    <a class="brand" href={base}><span class="brand-symbol">Ω</span><span>814 电路原理 <small>兰州交通大学 · 考研复习</small></span></a>
-    <nav aria-label="其他冲刺课">
-      <a href="https://math.hwj123hwj.asia/math1/">数一冲刺 ↗</a>
-      <a href="https://math.hwj123hwj.asia/sprint/">高数精讲 ↗</a>
+    <a class="brand" href={base}><span class="brand-symbol" aria-hidden="true">{math ? '∫' : 'Ω'}</span><span>考研冲刺班<small>814 电路原理 · 数学一</small></span></a>
+    <nav aria-label="切换科目">
+      <a href={base} aria-current={!math ? 'page' : undefined}>814 电路</a>
+      <a href={base+'math1/'} aria-current={math ? 'page' : undefined}>数一冲刺</a>
     </nav>
   </header>
   <main id="main"><slot /></main>
   <footer class="footer">
-    <span>814 电路原理 · 个人复习站</span>
+    <span>考研冲刺班 · 814 电路与数学一</span>
     <span>学习进度保存在当前浏览器</span>
   </footer>
 </body>

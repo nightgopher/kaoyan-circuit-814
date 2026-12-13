@@ -1,0 +1,154 @@
+---
+import { drills } from '../data/math1-drills';
+import Base from '../layouts/Base.astro';
+import { papers, topics, diagnostic, guided, subjects, subjectGoals } from '../data/math1';
+import { tex } from '../lib/tex';
+import '../styles/math1.css';
+
+const day = [
+  ['30 分钟','先测三科基础','每科 4 题，找到需要先补的知识点。','诊断','diag'],
+  ['210 分钟','按错因补课','高数 90 分钟，线代和概率统计各 60 分钟。错题先学例题、再填关键步骤。每科留 15 分钟练大题，间隔一小时后做变式。','专题','learn'],
+  ['180 分钟','独立做一套卷','留 75 分钟做选择填空，95 分钟写大题，最后 10 分钟检查。','选卷','exam'],
+  ['60 分钟','核分与重算','先看大题步骤分，选失分最多的三个知识点，遮住答案再算。','复盘','results'],
+];
+const all = [...diagnostic, ...topics.map(t=>t.exercise)];
+---
+<Base title="数学一 · 100 分冲刺 | 考研冲刺班" description="数一三科诊断、20 个专题、两套原创 150 分限时训练卷与分步自评。">
+  <div class="m1">
+    <div class="mast">
+      <h1>数学一 · 100 分冲刺</h1>
+    </div>
+    <nav id="m-tabs" aria-label="学习阶段">
+      {['路线','诊断','专题','笔算','大题带练','限时卷','复盘'].map((name,i)=>
+        <button data-view={['home','diag','learn','drill','coach','exam','results'][i]}>{name}</button>)}
+    </nav>
+    <p id="m-notice" role="status" hidden></p>
+    <div id="m-main" tabindex="-1">
+      <section id="m-home">
+        <div class="goal">
+          <div>
+            <h2>用 60 分选填打底，大题争取 40 分</h2>
+            <p>这是一种拿分方案。先用 12 题找薄弱项，再拿一套未见过的卷子检验。诊断成绩不折算成考研分数。</p>
+            <div class="m-actions">
+              <button class="button primary" id="m-start" data-view="diag">开始 12 题诊断 →</button>
+              <button type="button" class="text-button" data-view="learn">先看讲解 →</button>
+            </div>
+          </div>
+          <div class="target">
+            {['选择题 · 对 8 道','填空题 · 对 4 道','解答题 · 写出步骤'].map((s,i)=>
+            <div><span>{s}</span><b>{[40,20,40][i]} / {[50,30,70][i]}</b></div>)}
+            <div><strong>个人目标</strong><strong>100 / 150 分</strong></div>
+          </div>
+        </div>
+        <div id="m-recommend"></div>
+        <h2>今天怎么分配 8 小时</h2>
+        <p>按本卷分科，建议高数争取 54 分、线代 23 分、概率统计 23 分。休息时间另计。</p>
+        {day.map(([time,name,note,action,view])=>
+          <div class="dayline"><b>{time}</b><div><strong>{name}</strong><p>{note}</p></div><button class="button" data-view={view}>{action} →</button></div>)}
+        <button class="button" data-view="coach">大题不会起笔？跟练 6 道 →</button>
+        <details><summary>100 分达标后，怎样加练到 120 分？</summary>
+          <p>用没看过的卷子再测。选择对 9 题拿 45 分，填空对 5 题拿 25 分，大题争取 50 分。先看复盘里哪类题丢分最多，再决定多拿哪 20 分。重做同一套卷只用来订正。</p>
+        </details>
+        <details><summary>大题的 40 分可以怎么拆？</summary>
+          <p>第 17 至 22 题可依次争取 8、6、6、4、8、8 分。不会算到底，也先写出适用条件、关键等式和积分范围。各题实际给分以考试阅卷为准。</p>
+          <p>训练卷型参考<a href="https://pages.rosmontis.love/exam-paper/math-1/MA-EX-26/" target="_blank" rel="noreferrer">2026 年数学一试题整理</a>。本站使用原创练习，难度未经真题等值校准。留出一天只能集中练习部分题型。</p>
+        </details>
+      </section>
+      <section id="m-diag" hidden></section>
+      <section id="m-learn" hidden></section>
+      <section id="m-drill" hidden></section>
+      <section id="m-coach" hidden>
+        <h2>先动笔，再展开每一步</h2>
+        <p>每科先挑一道。在纸上写完当前步骤后，点开提示核对推导。合上答案，从第一行重新写一遍。</p>
+        {guided.map((g,i)=>
+          <details class="guided" open={i===0}>
+            <summary>{i+1}　{g.title}</summary>
+            <p class="m-stem" set:html={tex(g.stem)}/>
+            {g.steps.map(([hint,solution],j)=>
+              <details class="hint">
+                <summary>第 {j+1} 步　{hint}</summary>
+                <p set:html={tex(solution)} />
+              </details>)}
+          </details>)}
+        <button class="button primary" data-view="exam">去选一套卷 →</button>
+      </section>
+      <section id="m-exam" hidden></section>
+      <section id="m-results" hidden></section>
+    </div>
+    <dialog id="m-confirm">
+      <form method="dialog"><h2 id="m-dialog-title"></h2><p id="m-dialog-note"></p>
+        <div class="m-actions"><button value="cancel" class="button">取消</button><button value="confirm" class="button primary">确认</button></div>
+      </form>
+    </dialog>
+  </div>
+  {subjects.map((name,i)=><template data-subject={name} data-target={subjectGoals[i]}></template>)}
+  {topics.map(t=><template data-topic-name={t.title} data-course={t.subject}>
+    <div class="m-lesson">
+      <h3>怎么判断用哪种方法</h3><p set:html={tex(t.rule)}/>
+      <h3>跟着算一遍</h3><p set:html={tex(t.example)}/>
+      <p class="trap"><strong>易错点　</strong><span set:html={tex(t.trap)}/></p>
+    </div>
+  </template>)}
+  {all.map((q,i)=><template data-quick={i<diagnostic.length?'diag':'learn'} data-unit={q.topic} data-key={q.answer}>
+    <p class="m-stem" set:html={tex(q.stem)} />
+    <div class="m-options">
+      {q.options.map((o,j)=><button class="quiz-option"><span class="quiz-option-key">{'ABCD'[j]}</span><span set:html={tex(o)}/></button>)}
+    </div>
+    <div class="explain" hidden><p set:html={tex(q.solution)}/></div>
+  </template>)}
+  {drills.flat().map((d,index)=>
+    <template data-drill={index}>
+      <p class="m-stem" set:html={tex(d.stem)}/>
+      <div class="trap first-line" hidden>
+        <strong>考场第一行</strong>
+        <p set:html={tex(d.first)}/>
+      </div>
+      <form class="step-form">
+        {d.fields.map(([label,answer,correction],i)=>
+          <div class="calc-step">
+            <label for={'step-'+index+'-'+i}>
+              {d.fields.length>1 && <b>第 {i+1} 步　</b>}<span set:html={tex(label)}/>
+            </label>
+            <input class="response" id={'step-'+index+'-'+i} data-answer={answer} maxlength="60" type="text" autocomplete="off" placeholder="整数、小数或分数"/>
+            <span class="step-error" hidden set:html={tex(correction)}/>
+            <span class="step-status" hidden></span>
+          </div>)}
+        <div class="m-actions">
+          <button class="button primary" type="submit">{d.fields.length > 1 ? '核对已填步骤' : '核对答案'}</button>
+          <button class="text-button show-first" type="button">提示第一行</button>
+          <button class="text-button show-work" type="button">不会，看解析</button>
+        </div>
+        <p class="calc-msg" role="status"></p>
+      </form>
+      <div class="explain calc-work" hidden>
+        <strong>对照纸面推导</strong>
+        {d.solution.map(line=><p set:html={tex(line)} />)}
+      </div>
+    </template>)}
+  {papers.map(p=><template data-paper={p.id} data-name={p.name}>
+    {[...p.choices, ...p.blanks, ...p.written].map(q=>
+      <template data-question={q.topic} data-key={'options' in q ? q.answer : 'value' in q ? q.value : ''}>
+        <p class="m-stem" set:html={tex(q.stem)}/>
+        {'options' in q ? <div class="m-options">
+          {q.options.map((o,j)=><button class="quiz-option"><span class="quiz-option-key">{'ABCD'[j]}</span><span set:html={tex(o)}/></button>)}
+        </div> : 'value' in q ?
+          <label>填入结果（整数、小数或分数，如 3/8）<input class="response" type="text" autocomplete="off" maxlength="60"/></label> :
+          <><label>在纸上完整作答，在此记下关键步骤或结果。交卷后对照纸面逐步自评。
+            <textarea class="response" rows="5" maxlength="4000" placeholder="写下关键等式、分类讨论或结论"></textarea>
+          </label><button class="button paper-note">已在纸上作答</button></>}
+        <div class="explain" hidden>
+          {'steps' in q ? <>
+            <strong>对照原作答，只勾选已完整写出的步骤</strong>
+            {q.steps.map(([value,step])=><label class="criterion"><input type="checkbox" data-points={value}/><b>{value} 分</b><span set:html={tex(step)}/></label>)}
+          </> : <>
+            <strong>参考答案　<span set:html={'options' in q ? 'ABCD'[q.answer] : tex(q.display)}/></strong>
+            <p set:html={tex(q.solution)}/>
+          </>}
+        </div>
+      </template>)}
+  </template>)}
+  <script>
+    import { mountMathOne } from '../lib/math1';
+    mountMathOne();
+  </script>
+</Base>
