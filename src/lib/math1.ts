@@ -5,7 +5,7 @@ import {
   verified,
   outcome,
   plan,
-  delay,
+  drillProgress,
   independentPoints,
   type Practice,
   begin,
@@ -358,8 +358,18 @@ export function mountMathOne() {
   }
 
   const worksheets = templates('[data-drill]');
-  const verifiedCount = () => topics.filter((_, i) => verified(state.practice, i)).length;
-  const schedule = (i: number) => plan(state.practice, i, Date.now());
+  const schedule = (i: number) => plan(state.practice, i);
+  function progressRow() {
+    const row = el('div', '', 'drill-progress');
+    row.setAttribute('aria-live', 'polite');
+    const { completed, first, passed } = drillProgress(state.practice, topics.length);
+    for (const [name, value] of [['笔算已完成', completed], ['独立一次答对', first], ['变式复测通过', passed]] as const) {
+      const item = el('div');
+      item.append(el('span', name), el('strong', value + ' / ' + topics.length));
+      row.append(item);
+    }
+    return row;
+  }
   function queue() {
     const lost = topics.map(() => 0);
     for (const p of papers) {
@@ -370,16 +380,15 @@ export function mountMathOne() {
         lost[q.topic] += a.assisted?.[i] ? q.max : q.max - points(a, i, q.answer, q.steps);
       });
     }
-    const now = Date.now(),
-      wrong = wrongTopics();
+    const wrong = wrongTopics();
     return topics
       .map((_, i) => {
-        const { phase, due } = plan(state.practice, i, now);
+        const { phase } = schedule(i);
         const r = state.practice[i + '-' + phase];
         const weak =
           wrong.includes(i) || (state.learn[i] !== undefined && state.learn[i] !== learn[i].answer);
         const reason = phase
-          ? '到期复测'
+          ? '变式复测'
           : lost[i]
             ? '套卷失分或标记存疑'
             : weak
@@ -388,7 +397,7 @@ export function mountMathOne() {
                 ? '继续上次练习'
                 : '新专题';
         const priority = phase ? 1000 : lost[i] ? 100 + lost[i] : weak ? 60 : r ? 40 : 0;
-        return { i, priority, reason, ready: due <= now && !r?.finished };
+        return { i, priority, reason, ready: !r?.finished };
       })
       .filter((x) => x.ready)
       .sort((a, b) => b.priority - a.priority);
@@ -396,9 +405,7 @@ export function mountMathOne() {
   function recommend() {
     const root = get('recommend'),
       next = queue()[0];
-    root.replaceChildren(
-      el('strong', '笔算复测 · 独立通过 ' + verifiedCount() + ' / ' + topics.length + ' 个专题'),
-    );
+    root.replaceChildren(progressRow());
     const weak = pending();
     const areas = subjects
       .map((_, k) => weak.filter((i) => topics[i].subject === k))
@@ -416,12 +423,11 @@ export function mountMathOne() {
     state.lesson = i;
     go('drill');
   }
-  function practice(repeat = false) {
+  function practice(repeat = false, phase = schedule(state.lesson).phase) {
     const root = get('drill'),
       i = state.lesson;
-    const { phase } = schedule(i);
     const id = i + '-' + phase;
-    // 订正用临时答卷，首答和延迟复测记录始终保留。
+    // 订正用临时答卷，首答和变式复测记录始终保留。
     const fresh: Practice[string] = { inputs: [], opened: Date.now() };
     const r = repeat ? fresh : (state.practice[id] ??= fresh);
     const panel = el('article', '', 'calc-panel');
@@ -430,15 +436,15 @@ export function mountMathOne() {
     function updateOptions() {
       choose.replaceChildren();
       topics.forEach((topic, j) => {
-        const status = verified(state.practice, j) ? '复测通过' : schedule(j).label;
+        const status = j === i && !phase && !repeat && r.finished && !state.practice[i + '-1'] ? outcome(r) + ' · 可复测' : schedule(j).label;
         choose.add(new Option(j + 1 + '　' + topic.name + ' · ' + status, String(j), false, i === j));
       });
     }
     choose.onchange = () => openDrill(Number(choose.value));
     const top = el('div', '', 'm-actions');
-    const tally = el('strong');
+    const tally = el('div');
     top.append(
-      tally,
+      el('span', '原题全对计完成。提示后或订正后答对，只计完成。复测要独立一次答对。', 'quiet'),
       btn(
         '回看专题',
         () => {
@@ -450,6 +456,7 @@ export function mountMathOne() {
     );
     root.replaceChildren(panel);
     panel.append(
+      tally,
       top,
       choose,
       el('h2', (repeat ? '遮住答案重算' : phase ? '独立复测' : '分步笔算') + ' · ' + topics[i].name),
@@ -457,7 +464,7 @@ export function mountMathOne() {
         'p',
         repeat ? '原题重算只用于订正，不会改写首次成绩，也不计入独立复测。' : phase
           ? '先在纸上完成推导，只填最后结果。首次核对正确才能独立通过。答题中看提示、回看本专题或看解析都算借助帮助。'
-          : '先写第一步，填一空就能核对。整题做对或看过解析后，一小时再来做变式。',
+          : '先写第一步，填一空就能核对。整题做对或看过解析后，就能立即做变式，也可以稍后再来。',
         'quiet',
       ),
       worksheets[2 * i + phase].content.cloneNode(true),
@@ -475,7 +482,7 @@ export function mountMathOne() {
     panel.append(after);
     function update() {
       updateOptions();
-      tally.textContent = '20 组笔算 · 独立复测通过 ' + verifiedCount() + ' 组';
+      tally.replaceChildren(progressRow());
       hint.hidden = !!r.hint || !!r.revealed;
       reveal.hidden = !!r.revealed;
       first.hidden = !r.hint && !r.revealed && !r.correct;
@@ -490,26 +497,26 @@ export function mountMathOne() {
         message.textContent =
           (repeat ? (r.correct ? '原题订正正确，首次记录已保留' : '对照推导后再算一次') :
             (phase && verified(state.practice, i) ? '复测通过 · ' : '') + outcome(r)) +
-          (!repeat && r.revealed && !r.correct ? '。对照推导后可以继续填空。' : '。');
+          (!repeat && !phase && r.revealed && !r.correct ? '。只看解析不计完成，填对全部步骤后才计入。' : '。');
         after.append(btn('遮住答案重算', () => {
-          if (schedule(i).phase !== phase) return openDrill(i);
-          practice(true);
+          practice(true, phase);
           focus();
         }));
-        if (repeat) after.append(btn('返回学习记录', () => openDrill(i), 'text-button'));
-        if (!phase && !repeat) {
-          const when = new Date(r.finished + delay).toLocaleTimeString('zh-CN', {
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: false,
-          });
-          after.append(el('p', '复测时间 ' + when + '。可以先练其他专题，到时回到「笔算」做新题。', 'quiet'));
-          const retry = btn('开始独立复测 →', () => openDrill(i), 'button primary');
-          retry.id = 'm-due';
-          retry.hidden = Date.now() < r.finished + delay;
-          after.append(retry);
+        if (repeat) after.append(btn('返回学习记录', () => practice(false, phase), 'text-button'));
+        if (!phase && !repeat && state.practice[i + '-1']) {
+          after.append(btn('返回变式记录', () => openDrill(i), 'button primary'));
+        } else if (!phase && !repeat) {
+          const later = queue().find(n => n.i !== i && !schedule(n.i).phase);
+          after.prepend(
+            btn('立即复测 →', () => openDrill(i), 'button primary'),
+            btn(later ? '稍后复测，先练下一组' : '稍后复测，返回路线', () => later ? openDrill(later.i) : go('home')),
+          );
+          after.append(el('p', '稍后可从上方列表选择「可立即复测」的专题。', 'quiet'));
         } else if (phase && !repeat && !verified(state.practice, i)) {
           after.append(el('p', '这次保留为订正记录。下一次请用没做过的限时卷检验。', 'quiet'));
+        }
+        if (phase && !state.practice[i + '-0']?.correct) {
+          after.append(btn('补完原题', () => { practice(false, 0); focus(); }));
         }
         if (phase) {
           const recap = el('details');
@@ -524,7 +531,7 @@ export function mountMathOne() {
           after.append(recap);
         }
         const next = queue().find((n) => n.i !== i);
-        if (next)
+        if (next && (phase || repeat))
           after.append(
             btn(next.reason + ' · ' + topics[next.i].name + ' →', () => openDrill(next.i), 'button'),
           );
@@ -1026,14 +1033,5 @@ export function mountMathOne() {
   if (attempt()?.submitted && state.view === 'exam') state.view = 'results';
   go(state.view, true);
   window.setInterval(clock, 1000);
-  function refreshDue() {
-    if (state.view === 'drill') {
-      const due = document.getElementById('m-due');
-      if (due && schedule(state.lesson).phase === 1) due.hidden = false;
-    }
-    if (state.view === 'home') recommend();
-  }
-  window.setInterval(refreshDue, 30000);
-  document.addEventListener('visibilitychange', refreshDue);
   document.addEventListener('visibilitychange', clock);
 }

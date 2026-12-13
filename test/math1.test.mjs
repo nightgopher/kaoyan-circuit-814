@@ -63,7 +63,7 @@ test('倒计时、空白与零、分数、未交卷、重复勾选、未作答�
 });
 
 import { drills } from '../src/data/math1-drills.ts';
-import { gradeDrill, delay, outcome, plan, verified, independentPoints } from '../src/lib/math1-score.ts';
+import { gradeDrill, drillProgress, outcome, plan, verified, independentPoints } from '../src/lib/math1-score.ts';
 
 test('20 组原创分步笔算与复测各不重复，公式可渲染，数值可核对',()=>{
   const stems=new Set([...diagnostic,...topics.map(t=>t.exercise),...papers.flatMap(p=>[...p.choices,...p.blanks,...p.written])].map(q=>q.stem));
@@ -89,27 +89,27 @@ test('20 组原创分步笔算与复测各不重复，公式可渲染，数值�
   }
 });
 
-test('复测一小时后开放，空值不消耗首答，提示、看解析、订正不算独立',()=>{
+test('原题完成即可复测，空值不消耗首答，提示、看解析、订正不算独立',()=>{
   const a={inputs:['9/2',''],opened:1};
   const r={'0-0':a};
   gradeDrill(a,[4.5,2.25],10);
   assert.equal(a.missed,undefined);
+  assert.equal(plan(r,0).phase,0);
   a.inputs[1]='9/4';
   gradeDrill(a,[4.5,2.25],20);
-  assert.equal(plan(r,0,19+delay).phase,0);
-  assert.equal(plan(r,0,20+delay).phase,1);
-  const b={inputs:['-8/3'],opened:20+delay};
+  assert.equal(plan(r,0).phase,1);
+  const b={inputs:['-8/3'],opened:20};
   r['0-1']=b;
-  gradeDrill(b,[-8/3],30+delay);
+  gradeDrill(b,[-8/3],30);
   assert.ok(verified(r,0));
   for(const prop of ['hint','revealed','missed']){
     r['0-1']={...b,[prop]:true};
     assert.equal(verified(r,0),false);
   }
-  const c={inputs:['-8/2'],opened:20+delay};
-  gradeDrill(c,[-8/3],30+delay);
+  const c={inputs:['-8/2'],opened:20};
+  gradeDrill(c,[-8/3],30);
   c.inputs=['-8/3'];
-  gradeDrill(c,[-8/3],40+delay);
+  gradeDrill(c,[-8/3],40);
   assert.equal(outcome(c),'订正后答对');
   assert.equal(outcome({...c,hint:true}),'提示后答对');
   assert.equal(outcome({...c,revealed:true}),'看解析后答对');
@@ -141,4 +141,16 @@ test('检查清单区分待查、存疑和漏答，标记待查不影响独立�
   a.assisted={2:true};
   assert.deepEqual(examChecklist(a,4),{unanswered:[1,3],flagged:[0,1],assisted:[2]});
   assert.equal(independentPoints(a,[5,0,5,0]),5);
+});
+
+test('按专题分别统计完成、原题独立首答和变式通过，兼容旧进度',()=>{
+  const correct={correct:true,finished:10,opened:1,inputs:['1']};
+  const r={'0-0':correct,'1-0':{...correct,missed:true},'2-0':{...correct,hint:true},
+    '3-0':{...correct,correct:false,revealed:true},'4-0':{...correct,revealed:true}};
+  assert.deepEqual(drillProgress(r,20),{completed:4,first:1,passed:0});
+  assert.equal(plan(r,1).label,'可立即复测');
+  r['1-1']={...correct,opened:10};
+  r['2-1']={...correct,opened:3600010,finished:3600020};
+  r['0-1']={...correct,missed:true};
+  assert.deepEqual(drillProgress(JSON.parse(JSON.stringify(r)),20),{completed:4,first:1,passed:2});
 });

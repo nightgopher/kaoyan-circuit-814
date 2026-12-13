@@ -44,7 +44,7 @@ export type DrillResult = {
   finished?: number;
 };
 export type Practice = Record<string, DrillResult>;
-export const delay = 60 * 60 * 1000;
+
 
 export function gradeDrill(record: DrillResult, answers: number[], now: number) {
   const checks = answers.map((v, i) => {
@@ -67,22 +67,32 @@ export function outcome(r?: DrillResult) {
   if (r.correct) return r.hint ? '提示后答对' : r.missed ? '订正后答对' : '独立一次答对';
   return r.missed ? '尚未做对' : r.hint ? '已用提示' : '进行中';
 }
-export function plan(records: Practice, topic: number, now: number) {
-  const a = records[topic + '-0'],
-    b = records[topic + '-1'];
-  if (!a?.finished) return { phase: 0, due: 0, label: outcome(a) };
-  const due = a.finished + delay;
-  if (!b && now < due) return { phase: 0, due, label: '等待复测' };
-  if (!b) return { phase: 1, due, label: '可复测' };
-  return { phase: 1, due, label: outcome(b) };
+function independent(r?: DrillResult) {
+  return !!r?.correct && !r.missed && !r.revealed && !r.hint;
 }
+
+export function plan(records: Practice, topic: number) {
+  const a = records[topic + '-0'], b = records[topic + '-1'];
+  if (!a?.finished) return { phase: 0, label: outcome(a) };
+  if (!b) return { phase: 1, label: '可立即复测' };
+  return { phase: 1, label: verified(records, topic) ? '复测通过' : '复测 · ' + outcome(b) };
+}
+
 export function verified(records: Practice, topic: number) {
-  const a = records[topic + '-0'],
-    b = records[topic + '-1'];
-  return (
-    !!a?.finished && !!b?.correct && !b.missed && !b.revealed && !b.hint && b.opened >= a.finished + delay
-  );
+  return !!records[topic + '-0']?.finished && independent(records[topic + '-1']);
 }
+
+export function drillProgress(records: Practice, count: number) {
+  let completed = 0, first = 0, passed = 0;
+  for (let i = 0; i < count; i++) {
+    const original = records[i + '-0'];
+    if (original?.correct) completed++;
+    if (independent(original)) first++;
+    if (verified(records, i)) passed++;
+  }
+  return { completed, first, passed };
+}
+
 export function examChecklist(a: Attempt, count: number) {
   const unanswered: number[] = [], flagged: number[] = [], assisted: number[] = [];
   for (let i = 0; i < count; i++) {
