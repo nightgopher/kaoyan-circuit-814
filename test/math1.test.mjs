@@ -63,7 +63,7 @@ test('倒计时、空白与零、分数、未交卷、重复勾选、未作答�
 });
 
 import { drills } from '../src/data/math1-drills.ts';
-import { gradeDrill, drillProgress, outcome, plan, verified, independentPoints } from '../src/lib/math1-score.ts';
+import { gradeDrill, drillProgress, outcome, nextSlot, verified, independentPoints } from '../src/lib/math1-score.ts';
 
 test('20 组原创分步笔算与复测各不重复，公式可渲染，数值可核对',()=>{
   const stems=new Set([...diagnostic,...topics.map(t=>t.exercise),...papers.flatMap(p=>[...p.choices,...p.blanks,...p.written])].map(q=>q.stem));
@@ -94,10 +94,10 @@ test('原题完成即可复测，空值不消耗首答，提示、看解析、�
   const r={'0-0':a};
   gradeDrill(a,[4.5,2.25],10);
   assert.equal(a.missed,undefined);
-  assert.equal(plan(r,0).phase,0);
+  assert.equal(nextSlot(r,0),0);
   a.inputs[1]='9/4';
   gradeDrill(a,[4.5,2.25],20);
-  assert.equal(plan(r,0).phase,1);
+  assert.equal(nextSlot(r,0),1);
   const b={inputs:['-8/3'],opened:20};
   r['0-1']=b;
   gradeDrill(b,[-8/3],30);
@@ -148,7 +148,7 @@ test('按专题分别统计完成、原题独立首答和变式通过，兼容�
   const r={'0-0':correct,'1-0':{...correct,missed:true},'2-0':{...correct,hint:true},
     '3-0':{...correct,correct:false,revealed:true},'4-0':{...correct,revealed:true}};
   assert.deepEqual(drillProgress(r,20),{completed:4,first:1,passed:0});
-  assert.equal(plan(r,1).label,'可立即复测');
+  assert.equal(nextSlot(r,1),1);
   r['1-1']={...correct,opened:10};
   r['2-1']={...correct,opened:3600010,finished:3600020};
   r['0-1']={...correct,missed:true};

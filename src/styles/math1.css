@@ -152,3 +152,20 @@ dialog[data-stale] p{line-height:1.8;margin:12px 0 20px}
 .m1 .drill-progress strong{display:block;font-size:1.18rem;color:var(--primary);line-height:1.5}
 #m-recommend .drill-progress{flex:1 1 540px}
 @media(max-width:480px){.m1 .drill-progress{font-size:.74rem;padding:11px 0}.m1 .drill-progress strong{font-size:1rem}}
+
+.m1 .formula-block{padding:16px 20px;margin:22px 0;background:var(--tint);border-left:3px solid var(--primary);border-radius:0 10px 10px 0}
+.m1 .formula-block h3{margin-top:0;color:var(--primary)}
+.m1 .worked-example{padding:16px 0 4px;border-bottom:1px solid var(--line)}
+.m1 .worked-example strong{color:var(--primary)}
+.m1 .formula-book p,.m1 .m-lesson p{overflow-x:auto}
+.m1 .practice-map{margin:18px 0;padding:14px 0;border-block:1px solid var(--line);font-size:.86rem}
+.m1 .slot-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:9px 0}
+.m1 .slot-row span{color:var(--muted);margin-right:6px}
+.m1 .slot{background:white;color:var(--ink);border:1px solid var(--line);padding:6px 10px;border-radius:6px;min-height:38px;min-width:40px;font-size:.8rem}
+.m1 .slot[aria-current=true]{background:var(--primary);color:white;border-color:var(--primary)}
+.m1 .practice-map details{margin:8px 0 0}
+.m1 .practice-map details button{display:block;text-align:left}
+.m1 .fixes{flex-basis:100%}
+.m1 .fixes .m-actions span{flex:1 1 240px}
+.m1 .drill-next:empty{display:none}
+@media(max-width:540px){.m1 .slot-row{gap:4px}.m1 .slot{min-width:34px;padding:5px}.m1 .practice-map{font-size:.8rem}}

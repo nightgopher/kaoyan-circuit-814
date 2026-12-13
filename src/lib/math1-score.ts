@@ -45,7 +45,6 @@ export type DrillResult = {
 };
 export type Practice = Record<string, DrillResult>;
 
-
 export function gradeDrill(record: DrillResult, answers: number[], now: number) {
   const checks = answers.map((v, i) => {
     const input = numeric(record.inputs[i] ?? '');
@@ -67,34 +66,34 @@ export function outcome(r?: DrillResult) {
   if (r.correct) return r.hint ? '提示后答对' : r.missed ? '订正后答对' : '独立一次答对';
   return r.missed ? '尚未做对' : r.hint ? '已用提示' : '进行中';
 }
-function independent(r?: DrillResult) {
+export function independent(r?: DrillResult) {
   return !!r?.correct && !r.missed && !r.revealed && !r.hint;
 }
 
-export function plan(records: Practice, topic: number) {
-  const a = records[topic + '-0'], b = records[topic + '-1'];
-  if (!a?.finished) return { phase: 0, label: outcome(a) };
-  if (!b) return { phase: 1, label: '可立即复测' };
-  return { phase: 1, label: verified(records, topic) ? '复测通过' : '复测 · ' + outcome(b) };
-}
-
 export function verified(records: Practice, topic: number) {
-  return !!records[topic + '-0']?.finished && independent(records[topic + '-1']);
+  return independent(records[topic + '-1']);
 }
 
 export function drillProgress(records: Practice, count: number) {
-  let completed = 0, first = 0, passed = 0;
+  let completed = 0,
+    first = 0,
+    passed = 0;
   for (let i = 0; i < count; i++) {
-    const original = records[i + '-0'];
-    if (original?.correct) completed++;
-    if (independent(original)) first++;
+    for (const slot of sequence) {
+      if (slot === 1) continue;
+      const original = records[i + '-' + slot];
+      if (original?.correct) completed++;
+      if (independent(original)) first++;
+    }
     if (verified(records, i)) passed++;
   }
   return { completed, first, passed };
 }
 
 export function examChecklist(a: Attempt, count: number) {
-  const unanswered: number[] = [], flagged: number[] = [], assisted: number[] = [];
+  const unanswered: number[] = [],
+    flagged: number[] = [],
+    assisted: number[] = [];
   for (let i = 0; i < count; i++) {
     if (!a.answers[i]?.trim()) unanswered.push(i);
     if (a.flagged?.[i]) flagged.push(i);
@@ -105,4 +104,25 @@ export function examChecklist(a: Attempt, count: number) {
 
 export function independentPoints(a: Attempt, scores: number[]) {
   return scores.reduce((sum, score, i) => sum + (a.assisted?.[i] ? 0 : score), 0);
+}
+
+// 旧版 0、1 对应分步题和变式。显示顺序与存储编号分开，避免错配历史记录。
+export const essential = [2, 0, 1];
+export const sequence = [...essential, 3, 4, 5, 6, 7, 8, 9];
+export function topicStats(records: Practice, i: number) {
+  const rows = sequence.map((slot) => records[i + '-' + slot]);
+  const graded = rows.filter((r) => r?.correct || r?.missed || r?.revealed);
+  const completed = rows.filter((r) => r?.correct).length;
+  const required = rows.slice(0, 3).filter((r) => r?.correct).length;
+  const accuracy = graded.length
+    ? Math.round((100 * graded.filter(independent).length) / graded.length) + '%'
+    : '—';
+  return { completed, required, accuracy };
+}
+
+export function nextSlot(records: Practice, i: number) {
+  const row = (slot: number) => records[i + '-' + slot];
+  if (row(0) && !row(0)?.finished) return 0;
+  if (row(0)?.finished && !row(1)?.finished) return 1;
+  return sequence.find((slot) => !row(slot)?.finished) ?? sequence.find((slot) => !row(slot)?.correct) ?? 0;
 }
