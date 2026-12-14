@@ -76,6 +76,7 @@ export function mountCoach() {
     s.view=view;save();focus();
   }
   function showLesson(q?:Drill) {
+    document.dispatchEvent(new CustomEvent('study:lesson-open', { detail: q?.topic ?? Math.max(0, s.topic) }));
     const topic=q?.topic??Math.max(0,s.topic);
     const target=q && papers.get(q.id)?.dataset.related;
     const ref=target??(q?.id==='19-7'||(topic===8 && q?.text.includes('匝比'))?'ec-power#2':
@@ -247,6 +248,7 @@ export function mountCoach() {
     return correct;
   }
   function openTask(q:Drill,plan='') {
+    document.dispatchEvent(new CustomEvent('study:practice-start', { detail: q.topic }));
     s.plan=plan;s.current=q.id;
     const draft=s.drafts[q.id]??={values:[],hint:false,wrong:false,opened:Date.now()};
     // 旧版草稿没有首次打开时间，保留作答，但不能证明它是在到期后才看到的。
@@ -306,6 +308,7 @@ export function mountCoach() {
       }
     };
     function finish(mode:Mode,alreadyRecorded=false) {
+      document.dispatchEvent(new Event('study:practice-finish'));
       if(alreadyRecorded) {
         const r=s.records[q.id];
         if(r.attempts===1) r.first=mode;
@@ -410,6 +413,7 @@ export function mountCoach() {
   }
   function startExam() {
     if(active()) return showExam();
+    document.dispatchEvent(new Event('study:exam-start'));
     if(s.sheet?.end) {
       const {auto,total}=totals(s.sheet);
       const {solo,pending}=assessment(s.sheet);
@@ -436,6 +440,7 @@ export function mountCoach() {
     if(!store.current()) return;
     const sheet=s.sheet!;
     if(sheet.end) return;
+    document.dispatchEvent(new Event('study:exam-finish'));
     sheet.end=Math.min(Date.now(),sheet.start+duration);
     if(confirm.open) confirm.close('timeout');
     zoom.close();
