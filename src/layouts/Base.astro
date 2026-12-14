@@ -19,7 +19,7 @@ const math = Astro.url.pathname === base + 'math1/';
   <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)}>
   <link rel="icon" href={base+'favicon.svg'} type="image/svg+xml">
   <meta name="theme-color" content="#2445a5">
-  <script is:inline defer src={base+'study-stats.js'} data-page={Astro.url.pathname}></script>
+  <script is:inline defer src={base+'study-stats.js?v=2'} data-page={Astro.url.pathname}></script>
 </head>
 <body>
   <a class="skip" href="#main">跳到主要内容</a>
@@ -33,7 +33,7 @@ const math = Astro.url.pathname === base + 'math1/';
   <main id="main"><slot /></main>
   <footer class="footer">
     <span>考研冲刺班 · 814 电路与数学一</span>
-    <span>学习进度保存在当前浏览器。匿名统计课程访问与练习次数，不采集答案和成绩。</span>
+    <span>学习进度保存在当前浏览器。匿名统计课程访问与练习次数，不采集答案和成绩。<a href="https://hwj123hwj.asia/analytics-settings/">统计设置</a></span>
   </footer>
 </body>
 </html>
